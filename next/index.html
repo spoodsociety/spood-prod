@@ -371,6 +371,27 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #pqHost .dup.miss{color:var(--st-print);font-weight:600}
 #pqHost .gapnote{color:var(--bad);font-weight:600}
 #pqHost .shelfall{font-size:.85rem;color:var(--good);font-weight:600}
+/* Needs printing as a Bin View board: ship-date columns, order cards, a line per piece */
+#pqHost .orders>.nboard{grid-column:1/-1;min-width:0}
+#pqHost .ncol{flex-basis:320px}
+@media (max-width:420px){#pqHost .ncol{flex-basis:86vw}}
+#pqHost .pqcard .ncard-t{flex-wrap:nowrap;align-items:baseline}
+#pqHost .pqtime{margin-left:auto;font-size:.78rem;font-weight:500;color:var(--muted);white-space:nowrap}
+#pqHost .pqcard .allto{margin-left:auto}
+#pqHost .pqline{grid-template-columns:20px minmax(0,1fr) auto;padding:4px 0}
+#pqHost .pqline+.pqline{border-top:1px dashed var(--line)}
+#pqHost .pqline>.bvst{display:block;cursor:default;font-style:normal}
+#pqHost .pqline>select{grid-column:3;grid-row:1;align-self:start;padding:3px 8px;border-radius:999px;font-size:.8rem;max-width:150px}
+#pqHost .pqline>.bvsub{grid-column:2/-1}
+#pqHost .pqline>.pqnotes{display:flex;flex-wrap:wrap;gap:0 8px}
+#pqHost .pqline.s-printing>.bvst{display:grid}
+#pqHost .pqline.s-done>.bvst{background:radial-gradient(circle,var(--st-ok) 6.5px,transparent 7px)}
+#pqHost .pqline.s-packed>.bvst{background:radial-gradient(circle,var(--muted) 4px,transparent 4.5px)}
+#pqHost .pqline.s-shelf>.bvst{background:radial-gradient(circle,transparent 4px,var(--good) 4.5px,var(--good) 6.5px,transparent 7px)}
+#pqHost .pqline.s-queued>.bvst{background:radial-gradient(circle,transparent 4px,var(--pc) 4.5px,var(--pc) 6.5px,transparent 7px)}
+#pqHost .pqline.s-shelf .ntext{color:var(--muted)}
+#pqHost .pqline.s-queued .pqtag{color:var(--pc);font-weight:600}
+#pqHost .pqline.s-printing .pqtag{color:var(--st-run);font-weight:600}
 #pqHost .commit{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--surface);border-radius:24px;padding:10px 12px 10px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:var(--bub),0 18px 36px var(--drop)}
 @media (max-width:620px){#pqHost .commit label{flex:1 1 240px;min-width:0}#pqHost .commit select{flex:1 1 0;width:0;min-width:0}}
 #pqHost .pcounts{display:flex;flex-wrap:wrap;gap:6px}
@@ -701,11 +722,11 @@ header.top{background-color:var(--bg);background-image:conic-gradient(var(--chec
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2611211332","../orders.js":"../orders.js?v=2611211332","../printplan.js":"../printplan.js?v=2611211332","../inventory.js":"../inventory.js?v=2611211332","../collections.js":"../collections.js?v=2611211332","../items.js":"../items.js?v=2611211332","./today.js":"./today.js?v=2611211332"}}</script>
+<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2611281342","../orders.js":"../orders.js?v=2611281342","./printplan.js":"./printplan.js?v=2611281342","../inventory.js":"../inventory.js?v=2611281342","../collections.js":"../collections.js?v=2611281342","../items.js":"../items.js?v=2611281342","./today.js":"./today.js?v=2611281342"}}</script>
 <script type="module">
 import * as db from "../supabase.js";
 import * as orders from "../orders.js";
-import * as plan from "../printplan.js";
+import * as plan from "./printplan.js";
 import * as inv from "../inventory.js";
 import * as today from "./today.js";
 
