@@ -265,6 +265,7 @@ const SV = (d, cls) => `<span class="bvicon ${cls}" aria-hidden="true"><svg view
 const IC = { run: '<path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z"/><path d="M12 7v5l3 2"/>', done: '<path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>', shelf: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/>', out: '<path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 20v-4h-4"/>', shelfunit: '<path d="M4 3v18"/><path d="M20 3v18"/><path d="M4 9h16"/><path d="M4 15h16"/><path d="M4 21h16"/>',
   tag: '<path d="M3 12V3h9l9 9-9 9z"/><path d="M7.5 7.5h.01"/><path d="M13 12h5M15.5 9.5v5"/>', gift: '<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8"/><path d="M12 8v13"/><path d="M12 8c-2-4-6-4-6-1s6 1 6 1c2-4 6-4 6-1s-6 1-6 1"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>' };
+const DUP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
 const SVF = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 // Repeat-customer marks as in HQ: ★ outline at 2+ order days, filled at 3+, two at 5+; crown at 2+ enclosures bought
 let CUSTSTAT = { at: 0, map: new Map() };
@@ -396,7 +397,7 @@ export function cardHtml(o) {
   const pin = !!BIN.pinned[o.id]; const cardTag = orderTag(o);
   const err = store.errs["o:" + o.id] ? `<div class="err">${esc(store.errs["o:" + o.id])}</div>` : "";
   return `<article class="ncard" data-ob="${o.id}">
-    <div class="ncard-t"><button type="button" class="nedit" data-obedit="${o.id}" title="Edit the order">${esc(o.customer)}<span class="nedit-i" aria-hidden="true">✎</span></button>${custBadge(o.customer)}${isExpress(o) ? '<span class="np np-red">Express</span>' : ""}${det ? `<button type="button" class="ndetails" data-det="${o.id}" aria-expanded="${pin}" title="Hover to peek, click to keep open">details${pin ? " ▴" : " ▾"}</button>` : ""}</div>
+    <div class="ncard-t"><button type="button" class="nedit" data-obedit="${o.id}" title="Edit the order">${esc(o.customer)}<span class="nedit-i" aria-hidden="true">✎</span></button>${custBadge(o.customer)}${isExpress(o) ? '<span class="np np-red">Express</span>' : ""}${det ? `<button type="button" class="ndetails" data-det="${o.id}" aria-expanded="${pin}" title="Hover to peek, click to keep open">details${pin ? " ▴" : " ▾"}</button>` : ""}<button type="button" class="ndup" data-obdup="${o.id}" title="Duplicate order" aria-label="Duplicate order for ${esc(o.customer)}">${DUP_IC}</button></div>
     ${o.handle ? `<div class="nhandle">${esc(o.handle).split("\n").map((x) => x.trim()).filter(Boolean).join(" · ")}</div>` : ""}
     ${det ? `<div class="ndet${pin ? " pinned" : ""}">${det}</div>` : ""}
     <div class="nprop nstatwrap"><div class="nstatrow"><button type="button" class="np np-${NSTAT[cur] || "gray"} nstat" data-stopen="${o.id}" aria-haspopup="menu" aria-expanded="${BIN.stOpen === o.id}" ${busy ? "disabled" : ""} title="Change order status"><i></i>${esc(cur)}${busy ? " · saving…" : " ▾"}</button>${plats.map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}${cardTag ? `<span class="np np-purple">${esc(cardTag)}</span>` : ""}
@@ -466,7 +467,7 @@ function doneRender(box) {
     const busy = store.busy.has("o:" + o.id); const open = BIN.doneOpen.has(o.id); const err = store.errs["o:" + o.id];
     const lines = [...(o.lines || [])].sort((a, b) => a.line_no - b.line_no); const n = lines.reduce((a, l) => a + (Number(l.qty) || 1), 0);
     const when = o.done_at ? `${new Date(o.done_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}${o.done_by ? " · " + esc(o.done_by) : ""}` : `ship by ${esc(fmtDay(shipBy(o)))}`;
-    return `<div class="donerow"><div class="donerow-t"><button type="button" class="dname" data-donetog="${o.id}" aria-expanded="${open}">${esc(o.customer)}</button>${(o.platform || []).map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}<span class="sub">${plural(n, "item")} · ${when}</span><button type="button" class="btn ghost mini" data-doneundo="${o.id}" ${busy ? "disabled" : ""}>${busy ? "Saving…" : "Undo"}</button></div>
+    return `<div class="donerow"><div class="donerow-t"><button type="button" class="dname" data-donetog="${o.id}" aria-expanded="${open}">${esc(o.customer)}</button>${(o.platform || []).map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}<span class="sub">${plural(n, "item")} · ${when}</span><button type="button" class="ndup" data-obdup="${o.id}" title="Duplicate order" aria-label="Duplicate order for ${esc(o.customer)}">${DUP_IC}</button><button type="button" class="btn ghost mini" data-doneundo="${o.id}" ${busy ? "disabled" : ""}>${busy ? "Saving…" : "Undo"}</button></div>
       ${err ? `<div class="err">${esc(err)}</div>` : ""}
       ${open ? `<div class="sub">${[o.order_number ? "#" + esc(o.order_number) : "", o.state ? esc(o.state) : "", o.shipping_number ? "Ship # " + esc(o.shipping_number) : "", o.order_date ? "Ordered " + esc(fmtDay(o.order_date)) : ""].filter(Boolean).join(" · ")}</div><ul class="donelines">${lines.map((l) => `<li>${Number(l.qty) > 1 && !/^\d/.test(cleanText(l.text)) ? l.qty + " × " : ""}${esc(cleanText(l.text))}${l.note ? ` <span class="sub">(${esc(l.note)})</span>` : ""}</li>`).join("") || '<li class="sub">No items</li>'}</ul>` : ""}</div>`;
   };
@@ -503,6 +504,7 @@ function binWire() {
       if (await confirmBox({ title: "Put back on the board?", body: `${esc(o.customer)} goes back to <b>${esc(to)}</b>. Packed pieces stay off the shelf until they are unticked.`, ok: "Put back" })) undoDone(o.id); return; }
     if ((b = t.closest("[data-det]"))) { BIN.pinned[b.dataset.det] = !BIN.pinned[b.dataset.det]; binRender(); return; }
     if ((b = t.closest("[data-review]"))) { const o = orderOf(b.dataset.review); if (o) confirmReview(o); return; }
+    if ((b = t.closest("[data-obdup]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = null; duplicateOrder(orderOf(b.dataset.obdup)); return; }
     if ((b = t.closest("[data-obedit]"))) { e.stopPropagation(); openOrderForm(orderOf(b.dataset.obedit)); return; }
     if ((b = t.closest("[data-oeline]"))) { e.stopPropagation(); BIN.open = null; openOrderForm(orderOf(b.dataset.oid), b.dataset.oeline); return; }
     if ((b = t.closest("[data-stopen]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = BIN.stOpen === b.dataset.stopen ? null : b.dataset.stopen; binRender(); return; }
@@ -751,8 +753,8 @@ async function recordSaleCases(f, orderId) {
 }
 export function openOrderForm(order = null, focusUid = null, pre = null) {
   const start = () => {
-    F.form = order ? fromOrder(order) : blank(pre || {}); F.orig = snap(F.form); F.errors = []; F.review = null; F.focus = focusUid; F.custOpen = false;
-    $("#odBinsCard").hidden = false; $("#odTitle").textContent = order ? "Edit order · " + order.customer : "New order";
+    F.form = order ? fromOrder(order) : blank((typeof pre === "function" ? pre() : pre) || {}); F.orig = snap(F.form); F.errors = []; F.review = null; F.focus = focusUid; F.custOpen = false;
+    $("#odBinsCard").hidden = false; $("#odTitle").textContent = order ? "Edit order · " + order.customer : F.form.copy_of ? "New order · copy of " + F.form.copy_of : "New order";
     formRender(); $("#odBinsCard").scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(() => { const el = focusUid ? $(`#odHost [data-k][data-uid="${focusUid}"] input`) : $("#odHost #fCustomer"); if (el) el.focus(); }, 60);
   };
@@ -762,6 +764,15 @@ export function openOrderForm(order = null, focusUid = null, pre = null) {
   if (cat.opts && !cat.stale && !unknown && Date.now() - (cat.at || 0) < 180000) return start();
   $("#odBinsCard").hidden = false; $("#odHost").innerHTML = `<div class="empty">Loading the catalog…</div>`;
   loadCatalog(true).then(start).catch((e) => { $("#odHost").innerHTML = `<div class="err">⚠ ${esc(db.errText(e))}</div>`; });
+}
+// a saved line as a line of a new order: the same item, size, color, qty and note; none of its printing, packing or shelf state
+const copyLine = (l) => ({ ...l, uid: undefined, group_uid: null, print_state: undefined, packed: undefined, src: "repeat" });
+// Duplicate: a new order with the same items as a saved one, opened in the form. Nothing is saved until Save order.
+// Only what was ordered carries over (items and the collection). Customer, platform, order #, dates, shipping and order notes belong to the new order and start empty.
+export async function duplicateOrder(o) {
+  if (!o) return;
+  if (F.form && snap(F.form) !== F.orig && !(await confirmBox({ title: "Discard changes?", body: "The order that's open hasn't been saved.", ok: "Discard", danger: true }))) return;
+  openOrderForm(null, null, () => { const s = fromOrder(o); return { collection: s.collection, copy_of: o.customer || "", lines: s.lines.map(copyLine) }; });
 }
 function closeForm() { F.form = null; $("#odBinsCard").hidden = true; $("#odHost").innerHTML = ""; }
 
@@ -985,7 +996,7 @@ function wireForm(host, custs) {
     if ((b = t.closest("[data-enc]"))) { read(); setEnclosure(f, b.dataset.enc); if (f.collection) { try { await applyCollection(f); } catch (x) { toast(db.errText(x), true); } } formRender(); return; }
     if ((b = t.closest("[data-choice]"))) { read(); f.choices = { ...f.choices, [b.dataset.choice]: b.dataset.opt }; F.errors = F.errors.filter((x) => x !== `Pick the ${b.dataset.choice.toLowerCase()}`); try { await applyCollection(f); } catch (x) { toast(db.errText(x), true); } formRender(); return; }
     if ((b = t.closest("[data-addon]"))) { read(); f.lines.push(pickLine(b.dataset.addon, { src: "addon", tag: "addon" })); formRender(); return; }
-    if ((b = t.closest("[data-reorder]"))) { read(); const o = store.orders.find((x) => x.id === b.dataset.reorder); if (!o) return; const lines = [...(o.lines || [])].sort((x, y) => x.line_no - y.line_no).map(lineFromSaved).map((l) => ({ ...l, uid: undefined, group_uid: null, print_state: undefined, packed: undefined, src: "repeat" }));
+    if ((b = t.closest("[data-reorder]"))) { read(); const o = store.orders.find((x) => x.id === b.dataset.reorder); if (!o) return; const lines = [...(o.lines || [])].sort((x, y) => x.line_no - y.line_no).map(lineFromSaved).map(copyLine);
       if (f.lines.length && !(await confirmBox({ title: "Replace the items?", body: "The past order's items replace what's listed now.", ok: "Replace" }))) return; f.lines = lines; formRender(); return; }
     if ((b = t.closest("[data-tag]"))) { read(); const l = f.lines[+b.dataset.l]; if (l) l.tag = l.tag === b.dataset.tag ? "" : b.dataset.tag; formRender(); return; }
     if ((b = t.closest("[data-del]"))) { read(); f.lines.splice(+b.dataset.del, 1); formRender(); return; }
