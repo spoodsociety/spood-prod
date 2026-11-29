@@ -21,7 +21,7 @@ function fromServer(r) {
     id: r.id, stamp: r.stamp, name: r.name, name0: r.name, keepOld: true, category: r.category, aliases: [...(r.aliases || [])], description: r.description || "",
     tracked: !!r.tracked, picks_color: !!r.picks_color, addon: !!r.addon, color_required: !!r.color_required, printed: r.printed !== false, catOther: false, collections: r.collections || [],
     def: { c1: r.default_color_1 || "", c2: r.default_color_2 || "", touched: false },
-    sizes: (r.sizes || []).map((s) => ({ k: ++seq, code: s.code, name: s.name, name0: s.name, g: s.filament_g ?? "", min: s.print_minutes ?? "", profile: s.print_profile || "", archived: !!s.archived })),
+    sizes: (r.sizes || []).map((s) => ({ k: ++seq, code: s.code, name: s.name, name0: s.name, g: s.filament_g ?? "", min: s.print_minutes ?? "", profile: s.print_profile || "", mag: s.magnet_size || "", magn: s.magnet_qty ?? "", archived: !!s.archived })),
     colors: { 1: [...((r.colors || {})["1"] || [])], 2: [...((r.colors || {})["2"] || [])] },
     vars: (r.variants || []).map((v) => ({ id: v.id, notion_id: v.notion_id, sku: v.sku, label: v.label || "", note: v.note || "",
       size: v.size_code, size0: v.size_code, c1: v.color_1 || "", c2: v.color_2 || "", c10: v.color_1 || "", c20: v.color_2 || "", scheme0: v.color_scheme_id, colorName0: v.color_name || "",
@@ -84,6 +84,8 @@ function sizeRow(s) {
     <label class="ie-num">Filament g<input data-f="g" inputmode="decimal" value="${esc(s.g)}"></label>
     <label class="ie-num">Print min<input data-f="min" inputmode="numeric" value="${esc(s.min)}"></label>
     <label class="ie-prof">Profile<input data-f="profile" value="${esc(s.profile)}" autocomplete="off"></label>
+    <label class="ie-num">Magnet mm<input data-f="mag" value="${esc(s.mag)}" placeholder="12x3" autocomplete="off"></label>
+    <label class="ie-num">Magnets<input data-f="magn" inputmode="numeric" value="${esc(s.magn)}"></label>
     <button type="button" class="ce-x" data-delsize aria-label="Remove size">×</button></div></div>`;
 }
 function offered(slot) {
@@ -140,7 +142,7 @@ const num = (x) => (String(x ?? "").trim() === "" ? null : Number(String(x).trim
 function payload() {
   const p = { id: cur.id, stamp: cur.stamp, name: clean(cur.name), category: clean(cur.category), aliases: aliasesOut(), description: cur.description.trim(),
     tracked: cur.tracked, picks_color: cur.picks_color, color_required: cur.color_required, addon: cur.addon, printed: cur.printed,
-    sizes: cur.sizes.filter((s) => s.code || (!s.archived && clean(s.name))).map((s) => ({ code: s.code, name: clean(s.name), filament_g: num(s.g), print_minutes: num(s.min), print_profile: s.profile.trim(), ...(s.code ? { archived: s.archived } : {}) })),
+    sizes: cur.sizes.filter((s) => s.code || (!s.archived && clean(s.name))).map((s) => ({ code: s.code, name: clean(s.name), filament_g: num(s.g), print_minutes: num(s.min), print_profile: s.profile.trim(), magnet_size: String(s.mag ?? "").trim(), magnet_qty: num(s.magn), ...(s.code ? { archived: s.archived } : {}) })),
     colors: { 1: cur.colors[1], 2: cur.colors[2] },
     variants: cur.vars.map((v) => { const s = sizeOf(v.size); const o = { id: v.id, note: v.note.trim(), size_code: s ? s.code || key(s.name) : v.size0, option_code: v.opt, archived: v.archived };
       if (colorChanged(v)) { o.color_1 = v.c1; o.color_2 = v.c1 ? v.c2 : ""; } return o; }),
@@ -193,7 +195,7 @@ export async function open({ product = null, focus = null } = {}) {
     if ((b = t.closest("[data-flag]"))) { cur[b.dataset.flag] = !cur[b.dataset.flag]; b.setAttribute("aria-pressed", String(cur[b.dataset.flag])); return; }
     if ((b = t.closest("[data-delalias]"))) { cur.aliases.splice(Number(b.dataset.delalias), 1); redrawAliases(); return; }
     if (t.closest("[data-delold]")) { cur.keepOld = false; redrawAliases(); return; }
-    if (t.closest("[data-addsize]")) { const s = { k: ++seq, code: null, name: "", name0: "", g: "", min: "", profile: "", archived: false }; cur.sizes.push(s); render(); const el = q(`[data-size="${s.k}"] [data-f=name]`); if (el) el.focus(); return; }
+    if (t.closest("[data-addsize]")) { const s = { k: ++seq, code: null, name: "", name0: "", g: "", min: "", profile: "", mag: "", magn: "", archived: false }; cur.sizes.push(s); render(); const el = q(`[data-size="${s.k}"] [data-f=name]`); if (el) el.focus(); return; }
     if (t.closest("[data-delsize]")) { const s = sizeOfEl(t); const used = cur.vars.filter((v) => !v.archived && v.size === sizeRef(s)).length;
       if (used) return setErr(`${clean(s.name) || "That size"} still has ${used === 1 ? "a variation" : used + " variations"}. Change or remove ${used === 1 ? "it" : "them"} first.`);
       if (cur.sizes.filter((x) => !x.archived).length < 2) return setErr("An item needs at least one size.");
