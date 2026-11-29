@@ -669,7 +669,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2611281534","./orders.js":"./orders.js?v=2611281534","./printplan.js":"./printplan.js?v=2611281534","./inventory.js":"./inventory.js?v=2611281534","./collections.js":"./collections.js?v=2611281534","./items.js":"./items.js?v=2611281534"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2611282137","./orders.js":"./orders.js?v=2611282137","./printplan.js":"./printplan.js?v=2611282137","./inventory.js":"./inventory.js?v=2611282137","./collections.js":"./collections.js?v=2611282137","./items.js":"./items.js?v=2611282137"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";
@@ -686,7 +686,7 @@ window.addEventListener("unhandledrejection", (e) => orders.toast("⚠ " + db.er
 const tabs = document.querySelectorAll("nav.tabs button");
 const showTab = (name) => { tabs.forEach((x) => x.setAttribute("aria-selected", String(x.dataset.tab === name))); document.querySelectorAll("section.panel").forEach((p) => (p.hidden = p.id !== "tab-" + name)); try { localStorage.setItem("spood.tab", name); } catch (e) {} };
 tabs.forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
-orders.hooks.lanes = plan.laneSummary; orders.hooks.queue = plan.queueLines;
+orders.hooks.lanes = plan.laneSummary; orders.hooks.queue = plan.queueLines; orders.hooks.plan = () => plan.loadPlan();
 document.addEventListener("spood:inventory", (e) => { showTab("inventory"); inv.open(e.detail.id, e.detail.mode); });
 document.addEventListener("spood:printqueue", () => { showTab("print"); plan.showQueues(); });
 let startTab = "bins"; try { startTab = localStorage.getItem("spood.tab") || "bins"; } catch (e) {}

@@ -216,8 +216,10 @@ export async function act(key, fn, { reload = null } = {}) {
   store.busy.add(key); setErr(key, ""); emit();
   try { await fn(); setErr(key, ""); return true; }
   catch (e) { const t = db.errText(e); setErr(key, t); console.error(e); return false; }
-  finally { store.busy.delete(key); if (reload) { await reloadOrder(reload); load(); } else emit(); } // then every other order and the counts: one line changing can move a shelf piece to another order
+  finally { store.busy.delete(key); if (reload) { await reloadOrder(reload); load().then(planSync, planSync); } else emit(); } // then every other order and the counts: one line changing can move a shelf piece to another order
 }
+// a line change can change the print plan on the server (a reset takes the piece off its batch): this tab reads the plan again, after the orders
+const planSync = () => { try { return hooks.plan ? hooks.plan() : null; } catch (e) { console.error(e); } };
 export const setLine = (orderId, uid, patch) => act("l:" + uid, () => db.setLineState([{ uid, ...patch }]), { reload: orderId });
 export const setLines = (orderId, lines) => act("o:" + orderId, () => db.setLineState(lines), { reload: orderId });
 
@@ -293,7 +295,7 @@ function takeFrom(o, l) {
   for (const x of store.open) { if (x.id === o.id) continue; for (const m of x.lines || []) { const same = (r && m.notion_inventory_id === r.id) || normName(cleanText(m.text)) === me; if (!same || m.packed) continue; const e = eff(m); if (e.st === "printed" || e.st === "printing" || e.st === "shelf") out.push({ o: x, l: m, st: e.st }); } }
   return out.sort((a, b) => shipBy(b.o).localeCompare(shipBy(a.o)));
 }
-export const hooks = {}; // set by the page: { lanes: () => [{printer, queued, printing}], queue: (lineUids, printer, start, extra) => count }
+export const hooks = {}; // set by the page: { lanes: () => [{printer, queued, printing}], queue: (lineUids, printer, start, extra) => count, plan: () => promise that this tab has the server's current plan }
 function queueDialog(o, l) {
   const like = alsoPrint(o, l); const lanes = hooks.lanes ? hooks.lanes() : [];
   const m = modal(`<h3>Printing</h3><p class="sub">${esc(cleanText(l.text))} · ${esc(o.customer)}</p>
@@ -302,7 +304,9 @@ function queueDialog(o, l) {
     <label class="allto">Extra copies for stock <input type="number" id="qExtra" value="0" min="0" max="50" inputmode="numeric" style="width:4.5em;padding:6px 10px;border-radius:999px"></label>
     <p class="err" id="qErr"></p><div class="row"><button type="submit" class="btn accent">Start printing</button><button type="submit" class="btn ghost" data-go>Start & view queue</button><button type="button" class="btn ghost" data-close>Cancel</button></div></form>`, { label: "Add to print queue" });
   const q = (s) => m.el.querySelector(s); q("[data-close]").onclick = m.close;
-  q("form").onsubmit = (e) => { e.preventDefault(); const go = e.submitter && e.submitter.hasAttribute("data-go"); const uids = [l.uid, ...[...m.el.querySelectorAll("[data-like]:checked")].map((c) => c.dataset.like)]; const extra = Math.max(0, Math.min(50, Math.round(Number(q("#qExtra").value) || 0)));
+  let sending = false;
+  q("form").onsubmit = async (e) => { e.preventDefault(); if (sending) return; const go = e.submitter && e.submitter.hasAttribute("data-go"); const uids = [l.uid, ...[...m.el.querySelectorAll("[data-like]:checked")].map((c) => c.dataset.like)]; const extra = Math.max(0, Math.min(50, Math.round(Number(q("#qExtra").value) || 0)));
+    sending = true; q("#qErr").textContent = ""; try { await planSync(); } catch (err) { console.error(err); } sending = false; // queue against the plan as the server has it now, never a copy from before a reset
     try { const n = hooks.queue(uids, q("#qPrinter").value, true, extra); m.close(); toast(`${plural(n, "piece")} printing on Printer ${q("#qPrinter").value}${extra ? ` (${extra} for stock)` : ""}`); if (go) document.dispatchEvent(new CustomEvent("spood:printqueue")); } catch (err) { q("#qErr").textContent = err.message; } };
 }
 function alsoPrint(o, l) {
@@ -537,7 +541,7 @@ function takeOpen(o, uid) {
     const mine = c.st === "shelf" ? { uid, print_state: "", print_src: "bin" } : { uid, print_state: c.st, print_src: "bin" };
     const theirs = { uid: c.l.uid, print_state: c.st === "shelf" ? "nostock" : "print", print_src: "bin" };
     const ok = await act("l:" + uid, () => db.setLineState([mine, theirs]));
-    await reloadOrder(o.id); await reloadOrder(c.o.id); load();
+    await reloadOrder(o.id); await reloadOrder(c.o.id); load().then(planSync, planSync);
     if (ok) toast(`Moved ${cleanText(l.text)} from ${c.o.customer} to ${o.customer}. ${c.o.customer}'s goes back to needs printing.`);
   });
 }
