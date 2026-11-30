@@ -613,6 +613,12 @@ export function pickState(l) {
   const size = l.size_code || defaultSize(p); if (!size) return { status: "unresolved", reason: "needs size" };
   if (!(p.size_codes || []).some((s) => s.code === size)) return { status: "unresolved", reason: "size not offered", size };
   const c1 = l.c1 || "", c2 = l.c2 && l.c2 !== c1 ? l.c2 : ""; const opt = l.option_code || "standard"; let scheme;
+  // an item sized to the enclosure's door: worked out as the plain (latch) piece, then its other-door version (made on save when it isn't there yet)
+  if (opt !== "standard" && p.fit_by_door && encDoors(size).includes(opt)) {
+    const st = pickState({ ...l, size_code: size, option_code: "standard" }); const tail = (nm) => (nm.endsWith(")") ? nm.slice(0, -1) + ", " + doorName(opt) + ")" : nm + " (" + doorName(opt) + ")");
+    if (st.status === "variant") { const v = cat.varByKey.get(vkey(p.id, size, st.scheme, opt)); return v ? { status: "variant", v, name: v.name, size, scheme: st.scheme } : { status: "creatable", name: tail(st.name), size, scheme: st.scheme, offer: false }; }
+    return st.status === "creatable" ? { ...st, name: tail(st.name) } : st;
+  }
   const pc = productColors(p);
   if (c1) scheme = schemeFor(c1, c2);
   else {
@@ -679,6 +685,14 @@ const encSize = (f) => { const e = f.lines.find((l) => l.kind === "pick" && l.pr
 const encDoorOf = (f) => { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); return e ? e.option_code || "standard" : "standard"; };
 // door options the catalog has for an enclosure size (standard = latch door); a size with only one door shows no choice
 const encDoors = (size) => [...new Set(cat.variants.filter((v) => v.product_id === "enclosure" && v.size_code === size && !v.archived).map((v) => v.option_code || "standard"))].sort((a, b) => (a === "standard" ? -1 : 1) - (b === "standard" ? -1 : 1));
+const doorName = (d) => (!d || d === "standard" ? "Latch" : d.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
+// Floors, wraps and background inserts are sized to the enclosure's door (products.fit_by_door): the piece is made once per door its size of enclosure comes with.
+const isFit = (l) => l.kind === "pick" && l.product_id !== "enclosure" && !!(cat.byProduct.get(l.product_id) || {}).fit_by_door;
+// the door of the order's enclosure in that size (none, or two that differ = no answer)
+const fitDoor = (f, size) => { const ds = [...new Set(f.lines.filter((x) => x.kind === "pick" && x.product_id === "enclosure" && x.size_code === size).map((x) => x.option_code || "standard"))]; return ds.length === 1 ? ds[0] : ""; };
+// A new line takes the enclosure's door. A saved line, or one a person set, keeps its own: a difference is flagged (fitSays), never changed quietly.
+function fillFit(f) { for (const l of f.lines) { if (!isFit(l)) continue; if (!encDoors(l.size_code).includes(l.option_code || "standard")) { l.option_code = "standard"; continue; } if (l.uid || l.fitSet) continue; const d = fitDoor(f, l.size_code); if (d) l.option_code = d; } }
+const fitSays = (f, l) => { if (!f || !isFit(l)) return ""; const d = fitDoor(f, l.size_code); return d && d !== (l.option_code || "standard") ? "Enclosure is " + doorName(d) : ""; };
 
 /* sale-parse:start */
 // A sale item's listing words -> catalog pieces. A suggestion only: the person reviews the form, and nothing is saved until they save.
@@ -770,7 +784,7 @@ export function openOrderForm(order = null, focusUid = null, pre = null) {
   loadCatalog(true).then(start).catch((e) => { $("#odHost").innerHTML = `<div class="err">⚠ ${esc(db.errText(e))}</div>`; });
 }
 // a saved line as a line of a new order: the same item, size, color, qty and note; none of its printing, packing or shelf state
-const copyLine = (l) => ({ ...l, uid: undefined, group_uid: null, print_state: undefined, packed: undefined, src: "repeat" });
+const copyLine = (l) => ({ ...l, uid: undefined, group_uid: null, print_state: undefined, packed: undefined, src: "repeat", fitSet: true }); // fitSet: a copy keeps each piece's door as the order had it
 // Duplicate: a new order with the same items as a saved one, opened in the form. Nothing is saved until Save order.
 // Only what was ordered carries over (items and the collection). Customer, platform, order #, dates, shipping and order notes belong to the new order and start empty.
 export async function duplicateOrder(o) {
@@ -802,14 +816,15 @@ function lineRowHtml(l, i) {
   if (l.kind === "pick") {
     const p = cat.byProduct.get(l.product_id); const st = pickState(l); const pc = p ? productColors(p) : { any: false, s1: [], s2: [] };
     const sizes = p ? p.size_codes || [] : [];
-    const sizeSel = sizes.length > 1 ? `<select data-l="${i}" data-lf="size_code" aria-label="Size">${l.size_code ? "" : `<option value="" selected>—</option>`}${sizes.map((s) => `<option value="${esc(s.code)}" ${s.code === l.size_code ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>` : `<span class="na">One size</span>`;
+    const fitP = isFit(l); const door = l.option_code || "standard"; const doorsOf = (code) => (fitP ? encDoors(code).filter((d) => d !== "standard") : []); // a piece sized to the door: "Small · Magnetic" sits under Small
+    const sizeSel = sizes.length > 1 || sizes.some((s) => doorsOf(s.code).length) ? `<select data-l="${i}" data-lf="size_code" aria-label="Size">${l.size_code ? "" : `<option value="" selected>—</option>`}${sizes.map((s) => `<option value="${esc(s.code)}" ${s.code === l.size_code && (!fitP || door === "standard") ? "selected" : ""}>${esc(s.name)}</option>` + doorsOf(s.code).map((d) => `<option value="${esc(s.code)}|${esc(d)}" ${s.code === l.size_code && door === d ? "selected" : ""}>${esc(s.name)} · ${esc(doorName(d))}</option>`).join("")).join("")}</select>` : `<span class="na">One size</span>`;
     const opt = (ids, cur) => `<option value="">—</option>${ids.map((id) => `<option value="${esc(id)}" ${id === cur ? "selected" : ""}>${esc(colorName(id))}</option>`).join("")}`;
     const others = (ids, cur) => { const rest = [...cat.colors.values()].filter((c) => !ids.includes(c.id)); return rest.length ? `<optgroup label="Other colors">${rest.map((c) => `<option value="${esc(c.id)}" ${c.id === cur ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</optgroup>` : ""; };
     const colorSel = !pc.any ? `<span class="na">One color</span>` : `<div class="colorpair"><select data-l="${i}" data-lf="c1" aria-label="Color 1">${opt(pc.s1, l.c1)}${others(pc.s1, l.c1)}</select>${pc.two ? `<select data-l="${i}" data-lf="c2" aria-label="Color 2">${opt(pc.s2, l.c2)}${others(pc.s2, l.c2)}</select>` : ""}</div>`;
     const word = pickWord(st); const ok = st.status === "variant" || st.status === "creatable";
-    const says = l.said ? textCheck(l.said, l, p) : "";
-    const small = [says ? `“${esc(l.said)}”` : "", p && p.collections && p.collections.length ? esc((cat.colls.get(p.collections[0]) || {}).name || "") : "", esc(stockOf(st)), l.option_code && l.option_code !== "standard" ? esc(l.option_code) : "", l.src ? esc({ collection: "from collection", addon: "add-on", repeat: "from a past order", paste: "pasted" }[l.src] || "") : ""].filter(Boolean).join(" · ");
-    return `<div class="line pick${l.tag ? " t-" + l.tag : ""}" data-k="${i}" ${l.uid ? `data-uid="${l.uid}"` : ""}><div class="nm"><span class="pname"><span class="ta"><input class="li-prod" data-pl="${i}" value="${esc(p ? p.name : l.product_id)}" data-was="${esc(p ? p.name : l.product_id)}" autocomplete="off" aria-label="Item ${i + 1}"><span class="ta-list" hidden></span></span>${tagBtns(i, l)}</span><small>${small}${state}${packed}</small>${word ? `<span class="flag${ok ? " ok" : ""}">${esc(word)}</span>${st.reason === "color not offered" ? `<button type="button" class="btn ghost mini" data-addcat="${i}">Add to catalog</button>` : ""}` : ""}${says ? `<span class="row" style="justify-content:flex-start;gap:6px"><span class="flag">${esc(says)}</span><button type="button" class="btn ghost mini" data-keeppick="${i}" title="The pick is right; the order's words move to the line note">Keep pick</button></span>` : ""}</div>
+    const says = l.said ? textCheck(l.said, l, p) : ""; const fit = fitSays(F.form, l);
+    const small = [says ? `“${esc(l.said)}”` : "", p && p.collections && p.collections.length ? esc((cat.colls.get(p.collections[0]) || {}).name || "") : "", esc(stockOf(st)), l.option_code && l.option_code !== "standard" && !fitP ? esc(l.option_code) : "", l.src ? esc({ collection: "from collection", addon: "add-on", repeat: "from a past order", paste: "pasted" }[l.src] || "") : ""].filter(Boolean).join(" · ");
+    return `<div class="line pick${l.tag ? " t-" + l.tag : ""}" data-k="${i}" ${l.uid ? `data-uid="${l.uid}"` : ""}><div class="nm"><span class="pname"><span class="ta"><input class="li-prod" data-pl="${i}" value="${esc(p ? p.name : l.product_id)}" data-was="${esc(p ? p.name : l.product_id)}" autocomplete="off" aria-label="Item ${i + 1}"><span class="ta-list" hidden></span></span>${tagBtns(i, l)}</span><small>${small}${state}${packed}</small>${word ? `<span class="flag${ok ? " ok" : ""}">${esc(word)}</span>${st.reason === "color not offered" ? `<button type="button" class="btn ghost mini" data-addcat="${i}">Add to catalog</button>` : ""}` : ""}${says ? `<span class="row" style="justify-content:flex-start;gap:6px"><span class="flag">${esc(says)}</span><button type="button" class="btn ghost mini" data-keeppick="${i}" title="The pick is right; the order's words move to the line note">Keep pick</button></span>` : ""}${fit ? `<span class="flag">${esc(fit)}</span>` : ""}</div>
       <input type="number" min="1" max="99" value="${q}" data-l="${i}" data-lf="qty" aria-label="Quantity">
       <div class="szc">${sizeSel}</div><div class="clc">${colorSel}</div><div class="ntc">${noteIn}</div>${del}${l.size_code === "custom" ? sizeRow(l, i, p) : ""}</div>`;
   }
@@ -861,7 +876,7 @@ function custCard(f, custs) {
 // redrawing the form keeps the field the person is in (and their place on the page): a pick or a tag tap must not drop focus
 const focusKey = (el) => { if (!el || !el.dataset) return ""; const d = el.dataset; if (el.id) return "#" + el.id; if (d.f) return `[data-f="${d.f}"]`; if (d.l != null && d.lf) return `[data-l="${d.l}"][data-lf="${d.lf}"]`; return ""; }; // not the item search box: refocusing it would reopen its list
 function formRender() {
-  const f = F.form; if (!f || F.drawing) return; const host = $("#odHost"); fillColorDefaults(f);
+  const f = F.form; if (!f || F.drawing) return; const host = $("#odHost"); fillColorDefaults(f); fillFit(f);
   const a = document.activeElement; const key = host.contains(a) ? focusKey(a) : ""; const sel = key && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null; const top = window.scrollY;
   // replacing the form drops the focused field, and the browser fires its blur/change while the old form is being torn down: a handler that read or redrew then would write old fields over the new lines and break this draw
   F.drawing = true; try { formDraw(f, host); } finally { F.drawing = false; }
@@ -954,7 +969,7 @@ async function applyCollection(f) {
   if (form === "enclosure" && enc && !fresh.some((x) => x.product_id === "enclosure")) fresh.unshift(pickLine("enclosure", { size_code: enc, src: "enclosure" }));
   f.lines = [...fresh.filter((x) => x.product_id === "enclosure"), ...kept.filter(isEncLine), ...fresh.filter((x) => x.product_id !== "enclosure"), ...kept.filter((l) => !isEncLine(l))];
 }
-function setDoor(f, door) { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); if (e) e.option_code = door; }
+function setDoor(f, door) { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); if (!e) return; const old = e.option_code || "standard"; e.option_code = door; for (const l of f.lines) if (isFit(l) && l.size_code === e.size_code && (l.option_code || "standard") === old && encDoors(l.size_code).includes(door)) l.option_code = door; }
 function setEnclosure(f, size) {
   const i = f.lines.findIndex((l) => l.kind === "pick" && l.product_id === "enclosure");
   if (!size) { if (i >= 0) f.lines.splice(i, 1); return; }
@@ -964,7 +979,7 @@ function setEnclosure(f, size) {
 
 function wireForm(host, custs) {
   const f = F.form;
-  const read = () => { host.querySelectorAll("[data-f]").forEach((el) => { const k = el.dataset.f; f[k] = el.type === "checkbox" ? el.checked : el.value; }); host.querySelectorAll("[data-l][data-lf]").forEach((el) => { const l = f.lines[+el.dataset.l]; if (!l) return; const k = el.dataset.lf; if (k === "qty") l.qty = Math.max(1, Math.min(99, Math.floor(+el.value) || 1)); else if (k === "untracked") l.untracked = el.checked; else if (k === "note") l.note = el.value; else if (k === "text") { l.text = el.value; } else l[k] = el.value; }); };
+  const read = () => { host.querySelectorAll("[data-f]").forEach((el) => { const k = el.dataset.f; f[k] = el.type === "checkbox" ? el.checked : el.value; }); host.querySelectorAll("[data-l][data-lf]").forEach((el) => { const l = f.lines[+el.dataset.l]; if (!l) return; const k = el.dataset.lf; if (k === "qty") l.qty = Math.max(1, Math.min(99, Math.floor(+el.value) || 1)); else if (k === "untracked") l.untracked = el.checked; else if (k === "note") l.note = el.value; else if (k === "text") { l.text = el.value; } else if (k === "size_code") { const [sz, d] = el.value.split("|"); if (isFit(l)) { const opt = d || "standard"; if (sz !== (l.size_code || "") || opt !== (l.option_code || "standard")) l.fitSet = true; l.option_code = opt; } l.size_code = sz; } else l[k] = el.value; }); };
   // typeahead
   const ta = (input, list, items, pick) => {
     const show = () => { const q = input.value.trim(); const hits = q ? items(q) : []; if (!hits.length) { list.hidden = true; return; } list.innerHTML = hits.map((h, i) => `<button type="button" data-i="${i}" class="${i === 0 ? "on" : ""}">${h.html}</button>`).join(""); list.hidden = false; list._hits = hits; };
