@@ -201,32 +201,6 @@ function groupRows(covered) {
   return list;
 }
 
-/* ---------- Auto-plan: queue the open pieces the way they have been run before ----------
-   Every batch that reached a printer says where that item goes and how many fit on a plate. Auto-plan makes one batch per item + size + color
-   (how batches are run by hand), on the least busy of the printers that item usually runs on, soonest ship date first.
-   A piece that has never been printed, a custom size, a shelf piece and a piece already picked by hand are left alone. */
-const histKey = (spec) => { const r = spec.inv ? store.invById.get(spec.inv) : null; return norm(r ? rowParts(r).base : spec.name) + "|" + norm(sizeBucket(r && r.size ? r.size : spec.size)); };
-function printHistory() {
-  const h = new Map();
-  for (const { printer, batch } of allBatches()) { if (batch.state === B.QUEUED) continue; const per = {};
-    for (const it of batch.items) { if (it.outcome?.to === "fail") continue; const k = histKey(it.spec); per[k] = (per[k] || 0) + 1; }
-    for (const [k, n] of Object.entries(per)) { const e = h.get(k) || { by: {}, plate: 0 }; e.by[printer] = (e.by[printer] || 0) + n; e.plate = Math.max(e.plate, n); h.set(k, e); } }
-  return h;
-}
-function autoPlan(covered = coveredPieceIds()) {
-  const hist = printHistory(); const groups = new Map(); const left = []; const ship = (p) => ORDER_BY_ID.get(p.orderId).shipBy;
-  for (const p of shelfPlan(covered).toPrint) { if (!dueOk(p) || ui.picks[p.id]) continue; const k = histKey(p); const h = p.custom ? null : hist.get(k); if (!h) { left.push(p); continue; }
-    const gk = k + "|" + norm(p.color); if (!groups.has(gk)) groups.set(gk, { h, pieces: [] }); groups.get(gk).pieces.push(p); }
-  const list = [...groups.values()].map((g) => { g.pieces.sort((a, b) => ship(a).localeCompare(ship(b))); g.first = ship(g.pieces[0]); return g; }).sort((a, b) => a.first.localeCompare(b.first) || b.pieces.length - a.pieces.length);
-  const load = Object.fromEntries(PRINTERS.map((pr) => [pr, sum(state.lanes[pr].filter((b) => LIVE.has(b.state)), batchHours)]));
-  const batches = [];
-  for (const g of list) { const top = Math.max(...Object.values(g.h.by)); const usual = PRINTERS.filter((pr) => (g.h.by[pr] || 0) * 2 >= top);
-    for (let i = 0; i < g.pieces.length; i += g.h.plate) { const pcs = g.pieces.slice(i, i + g.h.plate);
-      const pr = usual.reduce((best, x) => (load[x] < load[best] || (load[x] === load[best] && g.h.by[x] > g.h.by[best]) ? x : best), usual[0]); load[pr] += sum(pcs, (p) => p.hours);
-      batches.push({ printer: pr, name: [pcs[0].name, specText(pcs[0])].filter(Boolean).join(" · "), ids: pcs.map((p) => p.id) }); } }
-  return { batches, left };
-}
-
 /* ---------- actions (the only code that changes shared state) ---------- */
 const specOf = (x) => ({ name: x.name, size: x.size || "", color: x.color || "", inv: x.inv || null, custom: !!x.custom });
 function queueReprint(it, printer, fromName) { const lane = state.lanes[printer]; if (!lane) return; let batch = lane.find((b) => b.state === B.QUEUED && /^Reprint/.test(b.name)); if (!batch) { batch = { id: nextId("b"), name: "Reprint", state: B.QUEUED, items: [] }; const i = lane.findIndex((b) => b.state === B.QUEUED); if (i < 0) lane.push(batch); else lane.splice(i, 0, batch); } const uid = nextId("r"); batch.items.push({ uid, pieceId: it.pieceId || null, spec: { ...it.spec }, hours: it.hours }); it.outcome = { ...(it.outcome || { to: "fail" }), reprint: { uid, printer } }; }
@@ -282,11 +256,6 @@ const actions = {
   addStock(id, spec, qty) { const at = locate(id); if (!at) return; qty = clamp(Number(qty) || 1, 1, 50); const r = store.inv.find((x) => { const sp = lineSpec({ notion_inventory_id: x.id }); return norm(sp.name) === norm(spec.name) && norm(sizeBucket(sp.size)) === norm(sizeBucket(spec.size)) && norm(sp.color) === norm(spec.color); }); if (r) spec = { ...spec, inv: r.id }; for (let n = 0; n < qty; n++) at.batch.items.push({ uid: nextId("s"), pieceId: null, spec, hours: hoursFor(spec.name, spec.size, spec.inv) }); return `Added ${qty} × ${spec.name}${spec.color ? " (" + spec.color + ")" : ""} for stock`; },
   setBatchHours(id, hours) { const at = locate(id); if (!at) return; at.batch.hoursOverride = hours == null ? null : clamp(Math.round(Number(hours) * 4) / 4, 0.25, 200); ui.editTimeFor = null; return hours == null ? `${at.batch.name} back to the estimate` : `${at.batch.name} set to ${fmtHours(batchHours(at.batch))}`; },
   setBatchMin(n) { state.batchMin = clamp(Math.round(Number(n) || 3), 2, 20); },
-  autoPlan(batches, nLeft) { let made = 0, n = 0; const covered = coveredPieceIds();
-    for (const b of batches) { const pcs = b.ids.map((id) => PIECE_BY_ID.get(id)).filter((p) => p && !covered.has(p.id)); if (!pcs.length || !state.lanes[b.printer]) continue;
-      state.lanes[b.printer].push({ id: nextId("b"), name: `${b.name} ×${pcs.length}`, state: B.QUEUED, items: pcs.map((p) => ({ uid: p.id, pieceId: p.id, spec: specOf(p), hours: p.hours })) });
-      pcs.forEach((p) => { covered.add(p.id); delete ui.picks[p.id]; }); made++; n += pcs.length; }
-    return (made ? `Queued ${plural(made, "batch", "batches")} · ${plural(n, "piece")}` : "Nothing new to queue") + (nLeft ? ` · ${nLeft} left for you` : ""); },
   queueSuggestion(key, printer, pieceIds) { printer = Number(printer); if (!printer) return; const pcs = pieceIds.map((id) => PIECE_BY_ID.get(id)).filter(Boolean); if (!pcs.length) return; const g = pcs[0]; const batch = { id: nextId("b"), name: `${g.name}${sizeBucket(g.size) ? " · " + sizeBucket(g.size) : ""} ×${pcs.length}`, state: B.QUEUED, items: pcs.map((p) => ({ uid: p.id, pieceId: p.id, spec: specOf(p), hours: p.hours })) }; state.lanes[printer].push(batch); pcs.forEach((p) => delete ui.picks[p.id]); return `Queued ${batch.name} on Printer ${printer}`; },
   setHpd(h) { state.hoursPerDay = clamp(Math.round(Number(h) || 12), 1, 24); },
   setWeeks(w) { state.restockWeeks = clamp(Number(w) || 0, 0, 8); },
@@ -295,7 +264,7 @@ const actions = {
   dismissPending(key) { delete state.pendingStock[key]; },
   clearPending(key) { delete state.pendingStock[key]; },
 };
-const UNDOABLE = new Set(["autoPlan", "commitPicks", "queueFromBin", "moveBatch", "stackBatch", "sendBatch", "startBatch", "finishPrinting", "backToPrinting", "setDest", "addPiece", "dupItem", "setReprint", "reprintItem", "finalize", "reopen", "removeItem", "queueSuggestion", "newStockBatch", "addStock", "setBatchHours", "restockAdd", "dismissPending", "renameBatch"]);
+const UNDOABLE = new Set(["commitPicks", "queueFromBin", "moveBatch", "stackBatch", "sendBatch", "startBatch", "finishPrinting", "backToPrinting", "setDest", "addPiece", "dupItem", "setReprint", "reprintItem", "finalize", "reopen", "removeItem", "queueSuggestion", "newStockBatch", "addStock", "setBatchHours", "restockAdd", "dismissPending", "renameBatch"]);
 let history = [];
 function dispatch(name, ...args) {
   if (UNDOABLE.has(name)) { history.push({ label: name, snap: JSON.stringify(state) }); if (history.length > 30) history.shift(); }
@@ -481,7 +450,7 @@ function viewCommitBar(covered) { const picks = livePicks(covered); const by = {
 /* ---------- render ---------- */
 let host = null, pointerHeld = false, lastTouch = 0, bgTimer = null, holdRender = false, renderDue = false;
 function shell() {
-  return `<div class="top"><div><button type="button" class="pq-btn accent" data-act="autoPlan">Auto-plan</button></div>
+  return `<div class="top">
     <nav class="views" aria-label="View">${[["needs", "Needs printing", "cNeeds"], ["byitem", "By item & color", "cGroups"], ["bycolor", "By color", "cColors"], ["queues", "Printer queues", "cQueued"], ["restock", "Restock", "cRestock"]].map(([v, l, c]) => `<button type="button" data-act="setView" data-view="${v}" aria-pressed="false">${l} <b id="${c}">0</b></button>`).join("")}<button type="button" class="pq-btn ghost mini" data-act="undo" id="undoBtn" disabled>↶ Undo</button></nav></div>
     <div id="pqErr" class="err"></div><div class="kpis" id="pqKpis"></div>
     <section id="vNeeds" hidden><div class="pqsearch"><label>Ships by <select data-act="due"><option value="all">Any time</option><option value="0">Today (and late)</option><option value="1">Tomorrow</option><option value="3">Next 3 days</option><option value="7">Next 7 days</option></select></label><label>Look ahead <input id="ahead" data-act="setAhead" type="number" min="1" max="60" style="width:4.5em;padding:4px"> days</label><label><input type="checkbox" data-act="hideShelf"> Hide shelf pieces</label><label><input type="checkbox" data-act="hideDone"> Hide completed</label><input type="search" data-act="search" placeholder="Search item, color, size, customer…" aria-label="Search pieces" autocomplete="off"></div><div id="gapNeeds"></div><div id="orders" class="orders"></div></section>
@@ -530,9 +499,6 @@ const CLICK = { showOrder: (d) => showOrder(d.piece),
   commitPicks: () => { const picks = livePicks(); if (!picks.length) { toast("Pick a printer for at least one piece first"); return; } dispatch("commitPicks", picks); ui.picks = {}; persistUi(); render(); },
   commitGo: () => { const picks = livePicks(); if (!picks.length) { toast("Pick a printer for at least one piece first"); return; } dispatch("commitPicks", picks); ui.picks = {}; ui.view = "queues"; persistUi(); render(); },
   clearPicks: () => uiSet(() => { ui.picks = {}; }),
-  autoPlan: () => { if (!loaded || loadErr) { toast("⚠ The print plan hasn't loaded yet", true); return; } const { batches, left } = autoPlan();
-    if (!batches.length) { toast(left.length ? `Nothing to queue: ${plural(left.length, "piece")} left for you` : "Nothing to queue"); return; }
-    ui.view = "queues"; dispatch("autoPlan", batches, left.length); },
   undo: () => undo(),
   unprint: async (d, el) => { el.disabled = true; const L = LINE_BY_UID.get(d.line); try { await db.setLineState([{ uid: d.line, print_state: "print", print_src: "bin" }]); } catch (e) { toast("⚠ " + db.errText(e), true); } if (L) { await reloadOrder(L.o.id); load(); } },
   addPiece: (d, el) => { const s = el.closest(".sform")?.querySelector("[data-act=addPieceSel]"); if (!s || !s.value) { toast("Choose a piece first"); return; } dispatch("addPiece", d.batch, s.value); },
