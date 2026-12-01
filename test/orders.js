@@ -128,7 +128,7 @@ export const invRowOf = (l) => (l.notion_inventory_id ? store.invById.get(l.noti
 export const encVar = (l) => { const m = String(l.sku || "").match(/^enclosure-(small|large)(?:-(\w+))?$/i); return m ? { size: m[1].toLowerCase(), opt: (m[2] || "").toLowerCase() } : null; };
 
 // An item name with its size/color ending, "Web Climb (Small, Black)" -> base, size, color. Only for text that isn't an inventory row (rows use rowParts).
-export const SIZES = ["Small", "Large", "Mini", "Sling Size", "Standard", "Custom", "Default Size"];
+export const SIZES = ["Small", "Small Magnetic", "Large", "Mini", "Sling Size", "Standard", "Custom", "Default Size"];
 // `size` is the catalog's size for that item (inventory_rows.size), so a size outside the usual list ("Mini") is still read as a size.
 export function splitName(name, size) {
   const m = String(name || "").match(/^(.*?)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/);
@@ -147,7 +147,7 @@ export function rowParts(r) {
 }
 export const sizeLabel = (s) => (!s || /^(standard|default size)$/i.test(s) ? "Small" : s === "Sling Size" ? "Sling" : s);
 // The shop's sizes, in the order every size dropdown lists them. "Sling Size" is the stored name (shown as Sling); a one-size piece is stored as Standard.
-export const SIZE_OPTIONS = ["Large", "Small", "Mini", "Sling Size", "Custom"];
+export const SIZE_OPTIONS = ["Large", "Small", "Small Magnetic", "Mini", "Sling Size", "Custom"];
 const oneSizeOnly = (ps) => ps.length > 0 && ps.every((x) => /^standard$/i.test(x));
 // <option>s for a size dropdown. prodSizes = the sizes the product already has (a one-size product offers nothing else); oneSize adds "One size" for a brand-new piece.
 export function sizeOptions(prodSizes, cur, oneSize) {
@@ -613,12 +613,6 @@ export function pickState(l) {
   const size = l.size_code || defaultSize(p); if (!size) return { status: "unresolved", reason: "needs size" };
   if (!(p.size_codes || []).some((s) => s.code === size)) return { status: "unresolved", reason: "size not offered", size };
   const c1 = l.c1 || "", c2 = l.c2 && l.c2 !== c1 ? l.c2 : ""; const opt = l.option_code || "standard"; let scheme;
-  // an item sized to the enclosure's door: worked out as the plain (latch) piece, then its other-door version (made on save when it isn't there yet)
-  if (opt !== "standard" && p.fit_by_door && encDoors(size).includes(opt)) {
-    const st = pickState({ ...l, size_code: size, option_code: "standard" }); const tail = (nm) => (nm.endsWith(")") ? nm.slice(0, -1) + ", " + doorName(opt) + ")" : nm + " (" + doorName(opt) + ")");
-    if (st.status === "variant") { const v = cat.varByKey.get(vkey(p.id, size, st.scheme, opt)); return v ? { status: "variant", v, name: v.name, size, scheme: st.scheme } : { status: "creatable", name: tail(st.name), size, scheme: st.scheme, offer: false }; }
-    return st.status === "creatable" ? { ...st, name: tail(st.name) } : st;
-  }
   const pc = productColors(p);
   if (c1) scheme = schemeFor(c1, c2);
   else {
@@ -641,7 +635,7 @@ function textCheck(said, l, p) {
   const key = "-" + said.toLowerCase().replace(/\(matte\)/g, " matte").replace(/[^a-z0-9]+/g, "-") + "-";
   let sz = /-(large|lg)-/.test(key) ? "large" : /-(small|sm|standard|regular|reg)-/.test(key) ? "small" : isCustom(said) ? "custom" : "";
   if (l.size_code === "custom" && isCustom(said)) sz = ""; if (p.id === "enclosure" && sz === "custom") sz = "";
-  if (sz && l.size_code && sz !== l.size_code && !(sz === "small" && l.size_code === "standard")) return "Text says " + (sz === "custom" ? "custom size" : sz[0].toUpperCase() + sz.slice(1));
+  if (sz && l.size_code && sz !== l.size_code && !(sz === "small" && l.size_code === "standard") && !l.size_code.startsWith(sz + "-")) return "Text says " + (sz === "custom" ? "custom size" : sz[0].toUpperCase() + sz.slice(1));
   if (p.id === "enclosure") { const door = /-magnet/.test(key) ? "magnetic" : /-latch/.test(key) ? "standard" : ""; if (door && door !== (l.option_code || "standard")) return "Text says " + (door === "magnetic" ? "Magnetic" : "Latch"); }
   if (!productColors(p).any) return "";
   let k = key; const bad = [];
@@ -685,14 +679,20 @@ const encSize = (f) => { const e = f.lines.find((l) => l.kind === "pick" && l.pr
 const encDoorOf = (f) => { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); return e ? e.option_code || "standard" : "standard"; };
 // door options the catalog has for an enclosure size (standard = latch door); a size with only one door shows no choice
 const encDoors = (size) => [...new Set(cat.variants.filter((v) => v.product_id === "enclosure" && v.size_code === size && !v.archived).map((v) => v.option_code || "standard"))].sort((a, b) => (a === "standard" ? -1 : 1) - (b === "standard" ? -1 : 1));
+// The magnetic enclosure is larger inside, so a floor, wrap or background made for it is its own size: "Small Magnetic" (code small-magnetic).
+// A size made for a door of an enclosure carries the enclosure's size, a dash, and the door. That is the only link between a piece and an enclosure.
 const doorName = (d) => (!d || d === "standard" ? "Latch" : d.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
-// Floors, wraps and background inserts are sized to the enclosure's door (products.fit_by_door): the piece is made once per door its size of enclosure comes with.
-const isFit = (l) => l.kind === "pick" && l.product_id !== "enclosure" && !!(cat.byProduct.get(l.product_id) || {}).fit_by_door;
+const doorSize = (base, door) => (!door || door === "standard" ? base : base + "-" + door);
+const madeIn = (p, code) => !!p && (p.size_codes || []).some((s) => s.code === code);
+// what a piece's size says about the enclosure it fits: small -> { base: "small", door: "standard" }, small-magnetic -> { base: "small", door: "magnetic" }; door "" = not an enclosure's size
+const fitOf = (code) => { for (const s of (cat.byProduct.get("enclosure") || {}).size_codes || []) { if (code === s.code) return { base: s.code, door: "standard" }; for (const d of encDoors(s.code)) if (d !== "standard" && code === s.code + "-" + d) return { base: s.code, door: d }; } return { base: code, door: "" }; };
 // the door of the order's enclosure in that size (none, or two that differ = no answer)
-const fitDoor = (f, size) => { const ds = [...new Set(f.lines.filter((x) => x.kind === "pick" && x.product_id === "enclosure" && x.size_code === size).map((x) => x.option_code || "standard"))]; return ds.length === 1 ? ds[0] : ""; };
-// A new line takes the enclosure's door. A saved line, or one a person set, keeps its own: a difference is flagged (fitSays), never changed quietly.
-function fillFit(f) { for (const l of f.lines) { if (!isFit(l)) continue; if (!encDoors(l.size_code).includes(l.option_code || "standard")) { l.option_code = "standard"; continue; } if (l.uid || l.fitSet) continue; const d = fitDoor(f, l.size_code); if (d) l.option_code = d; } }
-const fitSays = (f, l) => { if (!f || !isFit(l)) return ""; const d = fitDoor(f, l.size_code); return d && d !== (l.option_code || "standard") ? "Enclosure is " + doorName(d) : ""; };
+const fitDoor = (f, base) => { const ds = [...new Set(f.lines.filter((x) => x.kind === "pick" && x.product_id === "enclosure" && x.size_code === base).map((x) => x.option_code || "standard"))]; return ds.length === 1 ? ds[0] : ""; };
+// the size this piece should be for the order's enclosure, when that is not the size it has and the item is made in it (mirrors hq.fit_check)
+const fitWant = (f, l) => { if (!f || l.kind !== "pick" || l.product_id === "enclosure" || !l.size_code) return ""; const o = fitOf(l.size_code); if (!o.door) return ""; const d = fitDoor(f, o.base); if (!d) return ""; const want = doorSize(o.base, d); return want !== l.size_code && madeIn(cat.byProduct.get(l.product_id), want) ? want : ""; };
+// A new line takes the size that fits the order's enclosure. A saved line, or one a person set, keeps its own: a difference is flagged (fitSays), never changed quietly.
+function fillFit(f) { for (const l of f.lines) { if (l.uid || l.fitSet) continue; const w = fitWant(f, l); if (w) l.size_code = w; } }
+const fitSays = (f, l) => { const w = fitWant(f, l); return w ? "Enclosure is " + doorName(fitOf(w).door) : ""; };
 
 /* sale-parse:start */
 // A sale item's listing words -> catalog pieces. A suggestion only: the person reviews the form, and nothing is saved until they save.
@@ -784,7 +784,7 @@ export function openOrderForm(order = null, focusUid = null, pre = null) {
   loadCatalog(true).then(start).catch((e) => { $("#odHost").innerHTML = `<div class="err">⚠ ${esc(db.errText(e))}</div>`; });
 }
 // a saved line as a line of a new order: the same item, size, color, qty and note; none of its printing, packing or shelf state
-const copyLine = (l) => ({ ...l, uid: undefined, group_uid: null, print_state: undefined, packed: undefined, src: "repeat", fitSet: true }); // fitSet: a copy keeps each piece's door as the order had it
+const copyLine = (l) => ({ ...l, uid: undefined, group_uid: null, print_state: undefined, packed: undefined, src: "repeat", fitSet: true }); // fitSet: a copy keeps each piece's size as the order had it
 // Duplicate: a new order with the same items as a saved one, opened in the form. Nothing is saved until Save order.
 // Only what was ordered carries over (items and the collection). Customer, platform, order #, dates, shipping and order notes belong to the new order and start empty.
 export async function duplicateOrder(o) {
@@ -816,14 +816,13 @@ function lineRowHtml(l, i) {
   if (l.kind === "pick") {
     const p = cat.byProduct.get(l.product_id); const st = pickState(l); const pc = p ? productColors(p) : { any: false, s1: [], s2: [] };
     const sizes = p ? p.size_codes || [] : [];
-    const fitP = isFit(l); const door = l.option_code || "standard"; const doorsOf = (code) => (fitP ? encDoors(code).filter((d) => d !== "standard") : []); // a piece sized to the door: "Small · Magnetic" sits under Small
-    const sizeSel = sizes.length > 1 || sizes.some((s) => doorsOf(s.code).length) ? `<select data-l="${i}" data-lf="size_code" aria-label="Size">${l.size_code ? "" : `<option value="" selected>—</option>`}${sizes.map((s) => `<option value="${esc(s.code)}" ${s.code === l.size_code && (!fitP || door === "standard") ? "selected" : ""}>${esc(s.name)}</option>` + doorsOf(s.code).map((d) => `<option value="${esc(s.code)}|${esc(d)}" ${s.code === l.size_code && door === d ? "selected" : ""}>${esc(s.name)} · ${esc(doorName(d))}</option>`).join("")).join("")}</select>` : `<span class="na">One size</span>`;
+    const sizeSel = sizes.length > 1 ? `<select data-l="${i}" data-lf="size_code" aria-label="Size">${l.size_code ? "" : `<option value="" selected>—</option>`}${sizes.map((s) => `<option value="${esc(s.code)}" ${s.code === l.size_code ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>` : `<span class="na">One size</span>`;
     const opt = (ids, cur) => `<option value="">—</option>${ids.map((id) => `<option value="${esc(id)}" ${id === cur ? "selected" : ""}>${esc(colorName(id))}</option>`).join("")}`;
     const others = (ids, cur) => { const rest = [...cat.colors.values()].filter((c) => !ids.includes(c.id)); return rest.length ? `<optgroup label="Other colors">${rest.map((c) => `<option value="${esc(c.id)}" ${c.id === cur ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</optgroup>` : ""; };
     const colorSel = !pc.any ? `<span class="na">One color</span>` : `<div class="colorpair"><select data-l="${i}" data-lf="c1" aria-label="Color 1">${opt(pc.s1, l.c1)}${others(pc.s1, l.c1)}</select>${pc.two ? `<select data-l="${i}" data-lf="c2" aria-label="Color 2">${opt(pc.s2, l.c2)}${others(pc.s2, l.c2)}</select>` : ""}</div>`;
     const word = pickWord(st); const ok = st.status === "variant" || st.status === "creatable";
     const says = l.said ? textCheck(l.said, l, p) : ""; const fit = fitSays(F.form, l);
-    const small = [says ? `“${esc(l.said)}”` : "", p && p.collections && p.collections.length ? esc((cat.colls.get(p.collections[0]) || {}).name || "") : "", esc(stockOf(st)), l.option_code && l.option_code !== "standard" && !fitP ? esc(l.option_code) : "", l.src ? esc({ collection: "from collection", addon: "add-on", repeat: "from a past order", paste: "pasted" }[l.src] || "") : ""].filter(Boolean).join(" · ");
+    const small = [says ? `“${esc(l.said)}”` : "", p && p.collections && p.collections.length ? esc((cat.colls.get(p.collections[0]) || {}).name || "") : "", esc(stockOf(st)), l.option_code && l.option_code !== "standard" ? esc(l.option_code) : "", l.src ? esc({ collection: "from collection", addon: "add-on", repeat: "from a past order", paste: "pasted" }[l.src] || "") : ""].filter(Boolean).join(" · ");
     return `<div class="line pick${l.tag ? " t-" + l.tag : ""}" data-k="${i}" ${l.uid ? `data-uid="${l.uid}"` : ""}><div class="nm"><span class="pname"><span class="ta"><input class="li-prod" data-pl="${i}" value="${esc(p ? p.name : l.product_id)}" data-was="${esc(p ? p.name : l.product_id)}" autocomplete="off" aria-label="Item ${i + 1}"><span class="ta-list" hidden></span></span>${tagBtns(i, l)}</span><small>${small}${state}${packed}</small>${word ? `<span class="flag${ok ? " ok" : ""}">${esc(word)}</span>${st.reason === "color not offered" ? `<button type="button" class="btn ghost mini" data-addcat="${i}">Add to catalog</button>` : ""}` : ""}${says ? `<span class="row" style="justify-content:flex-start;gap:6px"><span class="flag">${esc(says)}</span><button type="button" class="btn ghost mini" data-keeppick="${i}" title="The pick is right; the order's words move to the line note">Keep pick</button></span>` : ""}${fit ? `<span class="flag">${esc(fit)}</span>` : ""}</div>
       <input type="number" min="1" max="99" value="${q}" data-l="${i}" data-lf="qty" aria-label="Quantity">
       <div class="szc">${sizeSel}</div><div class="clc">${colorSel}</div><div class="ntc">${noteIn}</div>${del}${l.size_code === "custom" ? sizeRow(l, i, p) : ""}</div>`;
@@ -969,17 +968,18 @@ async function applyCollection(f) {
   if (form === "enclosure" && enc && !fresh.some((x) => x.product_id === "enclosure")) fresh.unshift(pickLine("enclosure", { size_code: enc, src: "enclosure" }));
   f.lines = [...fresh.filter((x) => x.product_id === "enclosure"), ...kept.filter(isEncLine), ...fresh.filter((x) => x.product_id !== "enclosure"), ...kept.filter((l) => !isEncLine(l))];
 }
-function setDoor(f, door) { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); if (!e) return; const old = e.option_code || "standard"; e.option_code = door; for (const l of f.lines) if (isFit(l) && l.size_code === e.size_code && (l.option_code || "standard") === old && encDoors(l.size_code).includes(door)) l.option_code = door; }
+function setDoor(f, door) { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); if (!e) return; const old = e.option_code || "standard"; e.option_code = door;
+  for (const l of f.lines) { if (l.kind !== "pick" || l.product_id === "enclosure") continue; const o = fitOf(l.size_code); const w = doorSize(e.size_code, door); if (o.base === e.size_code && o.door === old && madeIn(cat.byProduct.get(l.product_id), w)) l.size_code = w; } }
 function setEnclosure(f, size) {
   const i = f.lines.findIndex((l) => l.kind === "pick" && l.product_id === "enclosure");
   if (!size) { if (i >= 0) f.lines.splice(i, 1); return; }
   if (i >= 0) { f.lines[i].size_code = size; if (!encDoors(size).includes(f.lines[i].option_code || "standard")) f.lines[i].option_code = "standard"; } else f.lines.unshift(pickLine("enclosure", { size_code: size, src: "enclosure" }));
-  for (const l of f.lines) if (l.kind === "pick" && l.product_id !== "enclosure") { const p = cat.byProduct.get(l.product_id); if (p && (p.size_codes || []).some((s) => s.code === size) && l.size_code !== "custom") l.size_code = size; }
+  for (const l of f.lines) if (l.kind === "pick" && l.product_id !== "enclosure") { const p = cat.byProduct.get(l.product_id); if (p && (p.size_codes || []).some((s) => s.code === size) && l.size_code !== "custom") { const w = doorSize(size, encDoorOf(f)); l.size_code = madeIn(p, w) ? w : size; } }
 }
 
 function wireForm(host, custs) {
   const f = F.form;
-  const read = () => { host.querySelectorAll("[data-f]").forEach((el) => { const k = el.dataset.f; f[k] = el.type === "checkbox" ? el.checked : el.value; }); host.querySelectorAll("[data-l][data-lf]").forEach((el) => { const l = f.lines[+el.dataset.l]; if (!l) return; const k = el.dataset.lf; if (k === "qty") l.qty = Math.max(1, Math.min(99, Math.floor(+el.value) || 1)); else if (k === "untracked") l.untracked = el.checked; else if (k === "note") l.note = el.value; else if (k === "text") { l.text = el.value; } else if (k === "size_code") { const [sz, d] = el.value.split("|"); if (isFit(l)) { const opt = d || "standard"; if (sz !== (l.size_code || "") || opt !== (l.option_code || "standard")) l.fitSet = true; l.option_code = opt; } l.size_code = sz; } else l[k] = el.value; }); };
+  const read = () => { host.querySelectorAll("[data-f]").forEach((el) => { const k = el.dataset.f; f[k] = el.type === "checkbox" ? el.checked : el.value; }); host.querySelectorAll("[data-l][data-lf]").forEach((el) => { const l = f.lines[+el.dataset.l]; if (!l) return; const k = el.dataset.lf; if (k === "qty") l.qty = Math.max(1, Math.min(99, Math.floor(+el.value) || 1)); else if (k === "untracked") l.untracked = el.checked; else if (k === "note") l.note = el.value; else if (k === "text") { l.text = el.value; } else if (k === "size_code") { if (el.value !== (l.size_code || "")) l.fitSet = true; l.size_code = el.value; } else l[k] = el.value; }); };
   // typeahead
   const ta = (input, list, items, pick) => {
     const show = () => { const q = input.value.trim(); const hits = q ? items(q) : []; if (!hits.length) { list.hidden = true; return; } list.innerHTML = hits.map((h, i) => `<button type="button" data-i="${i}" class="${i === 0 ? "on" : ""}">${h.html}</button>`).join(""); list.hidden = false; list._hits = hits; };

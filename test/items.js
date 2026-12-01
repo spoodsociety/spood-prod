@@ -11,7 +11,7 @@ const clean = (s) => String(s || "").trim().replace(/\s+/g, " ");
 const key = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); // as the database compares names (hq.name_key)
 const colorName = (id) => (cat.colors.get(id) || {}).name || id || "";
 const allColors = () => [...cat.colors.values()].sort((a, b) => a.name.localeCompare(b.name));
-const optLabel = (code) => (cur && (cur.id === "enclosure" || cur.fit_by_door) ? (code === "standard" ? "Latch" : code === "magnetic" ? "Magnetic" : code) : code === "standard" ? "Standard" : code.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()));
+const optLabel = (code) => (cur && cur.id === "enclosure" ? (code === "standard" ? "Latch" : code === "magnetic" ? "Magnetic" : code) : code === "standard" ? "Standard" : code.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()));
 const sizeRef = (s) => s.code || "new:" + s.k;
 const sizeOf = (ref) => cur.sizes.find((s) => sizeRef(s) === ref) || null;
 
@@ -19,7 +19,7 @@ const sizeOf = (ref) => cur.sizes.find((s) => sizeRef(s) === ref) || null;
 function fromServer(r) {
   return {
     id: r.id, stamp: r.stamp, name: r.name, name0: r.name, keepOld: true, category: r.category, aliases: [...(r.aliases || [])], description: r.description || "",
-    tracked: !!r.tracked, picks_color: !!r.picks_color, addon: !!r.addon, color_required: !!r.color_required, fit_by_door: !!r.fit_by_door, printed: r.printed !== false, catOther: false, collections: r.collections || [],
+    tracked: !!r.tracked, picks_color: !!r.picks_color, addon: !!r.addon, color_required: !!r.color_required, printed: r.printed !== false, catOther: false, collections: r.collections || [],
     def: { c1: r.default_color_1 || "", c2: r.default_color_2 || "", touched: false },
     sizes: (r.sizes || []).map((s) => ({ k: ++seq, code: s.code, name: s.name, name0: s.name, g: s.filament_g ?? "", min: s.print_minutes ?? "", profile: s.print_profile || "", mag: s.magnet_size || "", magn: s.magnet_qty ?? "", archived: !!s.archived })),
     colors: { 1: [...((r.colors || {})["1"] || [])], 2: [...((r.colors || {})["2"] || [])] },
@@ -101,7 +101,7 @@ function varRow(v, two, opts) {
       <label>Size<select data-f="size">${sizes.map((s) => `<option value="${esc(sizeRef(s))}" ${sizeRef(s) === v.size ? "selected" : ""}>${esc(clean(s.name) || "New size")}</option>`).join("")}</select></label>
       <label>Color${two ? " 1" : ""}<select data-f="c1">${colorOpts(v.c1, "None")}</select></label>
       ${two ? `<label>Color 2<select data-f="c2">${colorOpts(v.c2, "None")}</select></label>` : ""}
-      ${opts.length > 1 || v.opt !== "standard" ? `<label>${cur.id === "enclosure" || cur.fit_by_door ? "Door" : "Option"}<select data-f="opt">${[...new Set([...opts, v.opt])].map((o) => `<option value="${esc(o)}" ${o === v.opt ? "selected" : ""}>${esc(optLabel(o))}</option>`).join("")}</select></label>` : ""}
+      ${opts.length > 1 || v.opt !== "standard" ? `<label>${cur.id === "enclosure" ? "Door" : "Option"}<select data-f="opt">${[...new Set([...opts, v.opt])].map((o) => `<option value="${esc(o)}" ${o === v.opt ? "selected" : ""}>${esc(optLabel(o))}</option>`).join("")}</select></label>` : ""}
       <label style="flex:2 1 160px">Note<input data-f="note" value="${esc(v.note)}" autocomplete="off"></label>
     </div>
     <div class="sub ie-facts">${esc(facts)}</div>
@@ -120,7 +120,7 @@ function render(err = "") {
       <div class="srow"><label style="flex:2 1 220px">Name<input id="ieName" value="${esc(cur.name)}" autocomplete="off"></label><label>Type<select id="ieCat">${cats.map((c) => `<option ${!cur.catOther && c === cur.category ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="__other" ${cur.catOther ? "selected" : ""}>Other…</option></select></label>${cur.catOther ? `<label>New type<input id="ieCatNew" value="${esc(cur.category)}" maxlength="40" autocomplete="off"></label>` : ""}</div>
       <div class="ie-field"><span>Also called</span><div class="ie-chips" id="ieAliases">${aliasChips()}</div></div>
       <div class="srow"><label>Default color<select data-def="c1">${colorOpts(cur.def.c1, "None")}</select></label>${two ? `<label>Default color 2<select data-def="c2">${colorOpts(cur.def.c2, "None")}</select></label>` : ""}<label style="flex:2 1 200px">Note<input id="ieDesc" value="${esc(cur.description)}" autocomplete="off"></label></div>
-      <div class="ce-line ce-flags"><button type="button" class="ce-tog" data-flag="picks_color" aria-pressed="${cur.picks_color}">Customer picks color</button><button type="button" class="ce-tog" data-flag="color_required" aria-pressed="${cur.color_required}">Color required</button><button type="button" class="ce-tog" data-flag="fit_by_door" aria-pressed="${cur.fit_by_door}" title="Made once per enclosure door: latch and magnetic are different sizes">Fit follows door</button><button type="button" class="ce-tog" data-flag="tracked" aria-pressed="${cur.tracked}">Tracked in inventory</button><button type="button" class="ce-tog" data-flag="printed" aria-pressed="${cur.printed}">We print it</button><button type="button" class="ce-tog" data-flag="addon" aria-pressed="${cur.addon}">Add-ons bar</button></div>
+      <div class="ce-line ce-flags"><button type="button" class="ce-tog" data-flag="picks_color" aria-pressed="${cur.picks_color}">Customer picks color</button><button type="button" class="ce-tog" data-flag="color_required" aria-pressed="${cur.color_required}">Color required</button><button type="button" class="ce-tog" data-flag="tracked" aria-pressed="${cur.tracked}">Tracked in inventory</button><button type="button" class="ce-tog" data-flag="printed" aria-pressed="${cur.printed}">We print it</button><button type="button" class="ce-tog" data-flag="addon" aria-pressed="${cur.addon}">Add-ons bar</button></div>
       <h4 class="ce-h">Sizes</h4>
       <div class="ce-rows">${cur.sizes.map(sizeRow).join("")}</div>
       <datalist id="ieSizeNames">${[...SIZE_OPTIONS, "Standard"].map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
@@ -141,7 +141,7 @@ function setErr(t) { const e = q("#ieErr"); if (e) { e.textContent = t || ""; e.
 const num = (x) => (String(x ?? "").trim() === "" ? null : Number(String(x).trim()));
 function payload() {
   const p = { id: cur.id, stamp: cur.stamp, name: clean(cur.name), category: clean(cur.category), aliases: aliasesOut(), description: cur.description.trim(),
-    tracked: cur.tracked, picks_color: cur.picks_color, color_required: cur.color_required, fit_by_door: cur.fit_by_door, addon: cur.addon, printed: cur.printed,
+    tracked: cur.tracked, picks_color: cur.picks_color, color_required: cur.color_required, addon: cur.addon, printed: cur.printed,
     sizes: cur.sizes.filter((s) => s.code || (!s.archived && clean(s.name))).map((s) => ({ code: s.code, name: clean(s.name), filament_g: num(s.g), print_minutes: num(s.min), print_profile: s.profile.trim(), magnet_size: String(s.mag ?? "").trim(), magnet_qty: num(s.magn), ...(s.code ? { archived: s.archived } : {}) })),
     colors: { 1: cur.colors[1], 2: cur.colors[2] },
     variants: cur.vars.map((v) => { const s = sizeOf(v.size); const o = { id: v.id, note: v.note.trim(), size_code: s ? s.code || key(s.name) : v.size0, option_code: v.opt, archived: v.archived };
