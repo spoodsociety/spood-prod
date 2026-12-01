@@ -162,3 +162,68 @@ begin
                              'items', (select jsonb_agg(id order by id) from hq.products where fit_by_door)), 'migration')
   on conflict do nothing;
 end $mig$;
+
+-- ====================================================================================================================
+-- 6. Counted apart from the start (same day, later)
+-- ====================================================================================================================
+-- The latch piece and the magnetic piece are counted apart from the start (Frankie, Nov 30 2026: "the magnetic vs non needs to split
+-- the inventory too so that the count isnt off").
+--
+-- Until now the other-door piece was only made the first time one was ordered, so Inventory had nowhere to count a magnetic-size
+-- floor printed ahead, and a shelf count could only be kept on the latch row.
+--
+-- Rule: every latch piece of an item sized to the door (products.fit_by_door) has its other-door twin, for each door the catalog
+-- has an enclosure in at that size. The twin is its own Inventory row and starts at 0. No existing count is touched.
+-- 1. hq.fit_twins(product, by): makes the twins that are missing. A twin that was archived on purpose is left archived.
+-- 2. Kept true by two triggers: a latch piece is added (new color, new size) or shown again; an item is switched to "Fit follows door".
+-- 3. Run once for everything already in the catalog.
+create or replace function hq.fit_twins(p_product text default null, p_by text default null)
+returns integer language plpgsql set search_path to '' as $fn$
+declare r record; n integer := 0;
+begin
+  for r in
+    select distinct b.id, e.option_code as opt
+    from hq.variants b
+    join hq.products p on p.id = b.product_id and p.fit_by_door and not p.archived
+    join hq.variants e on e.product_id = 'enclosure' and e.size_code = b.size_code and e.option_code <> 'standard' and not e.archived
+    where b.option_code = 'standard' and not b.archived and b.notion_inventory_id is not null and b.product_id <> 'enclosure'
+      and (p_product is null or b.product_id = p_product)
+      and not exists (select 1 from hq.variants t where t.product_id = b.product_id and t.size_code = b.size_code
+                        and t.color_scheme_id = b.color_scheme_id and t.option_code = e.option_code)
+    order by b.id
+  loop
+    perform hq.fit_variant(r.id, r.opt, p_by); n := n + 1;
+  end loop;
+  return n;
+end $fn$;
+revoke all on function hq.fit_twins(text, text) from public, anon, authenticated;
+
+create or replace function hq.fit_twin_of_variant() returns trigger language plpgsql security definer set search_path to '' as $fn$
+begin
+  if new.option_code = 'standard' and not new.archived and new.notion_inventory_id is not null then perform hq.fit_twins(new.product_id, 'auto'); end if;
+  return null;
+end $fn$;
+create or replace function hq.fit_twin_of_product() returns trigger language plpgsql security definer set search_path to '' as $fn$
+begin
+  if new.fit_by_door and not old.fit_by_door then perform hq.fit_twins(new.id, 'auto'); end if;
+  return null;
+end $fn$;
+revoke all on function hq.fit_twin_of_variant() from public, anon, authenticated;
+revoke all on function hq.fit_twin_of_product() from public, anon, authenticated;
+
+drop trigger if exists fit_twin on hq.variants;
+create trigger fit_twin after insert or update of notion_inventory_id, archived on hq.variants
+  for each row execute function hq.fit_twin_of_variant();
+drop trigger if exists fit_twin on hq.products;
+create trigger fit_twin after update of fit_by_door on hq.products
+  for each row execute function hq.fit_twin_of_product();
+
+do $mig$
+declare n integer;
+begin
+  n := hq.fit_twins(null, 'migration');
+  insert into hq.app_log (op_id, kind, data, by_user)
+  values ('fit-twins-20261130', 'fit_twins', jsonb_build_object('made', n,
+          'rule', 'Latch and magnetic pieces are counted apart from the start (Frankie, Nov 30 2026)'), 'migration')
+  on conflict do nothing;
+end $mig$;
