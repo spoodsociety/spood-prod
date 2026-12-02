@@ -817,7 +817,7 @@ function sizeRow(l, i, p) {
 function lineRowHtml(l, i) {
   const q = Number(l.qty) || 1; const state = l.print_state ? ` · <b>${esc(LAB[l.print_state] || l.print_state)}</b>` : ""; const packed = l.packed ? " · packed" : "";
   const noteIn = `<input class="li-note" data-l="${i}" data-lf="note" value="${esc(l.note || "")}" autocomplete="off" aria-label="Note for item ${i + 1}" placeholder="Notes">`;
-  const del = `<button type="button" class="x" data-del="${i}" aria-label="Remove item ${i + 1}">✕</button>`;
+  const del = `<span class="lact"><button type="button" class="x" data-del="${i}" aria-label="Remove item ${i + 1}">✕</button><button type="button" class="ldup" data-dupline="${i}" title="Duplicate item" aria-label="Duplicate item ${i + 1}">${DUP_IC}</button></span>`;
   if (l.kind === "pick") {
     const p = cat.byProduct.get(l.product_id); const st = pickState(l); const pc = p ? productColors(p) : { any: false, s1: [], s2: [] };
     const sizes = p ? p.size_codes || [] : [];
@@ -1024,6 +1024,9 @@ function wireForm(host, custs) {
       if (f.lines.length && !(await confirmBox({ title: "Replace the items?", body: "The past order's items replace what's listed now.", ok: "Replace" }))) return; f.lines = lines; formRender(); return; }
     if ((b = t.closest("[data-tag]"))) { read(); const l = f.lines[+b.dataset.l]; if (l) l.tag = l.tag === b.dataset.tag ? "" : b.dataset.tag; formRender(); return; }
     if ((b = t.closest("[data-del]"))) { read(); f.lines.splice(+b.dataset.del, 1); formRender(); return; }
+    // duplicate a line in place: a new line right under it with the same item, size, color, qty, note and tag, and none of its printing, packing or shelf state (copyLine).
+    // It stays in the same group, is not re-sized to the enclosure, and a pick drops the order's words so a changed color is not flagged against them.
+    if ((b = t.closest("[data-dupline]"))) { read(); const i = +b.dataset.dupline; const l = f.lines[i]; if (l) { f.lines.splice(i + 1, 0, { ...copyLine(l), group_uid: l.group_uid || null, src: undefined, fitSet: true, ...(l.kind === "pick" ? { said: "" } : {}) }); formRender(); } return; }
     if ((b = t.closest("[data-keeppick]"))) { read(); const l = f.lines[+b.dataset.keeppick]; if (l && l.said) { l.note = [l.note, "Order said: " + l.said].map((x) => String(x || "").trim()).filter(Boolean).join(" · "); l.said = ""; } formRender(); return; }
     if ((b = t.closest("[data-tonotes]"))) { read(); const l = f.lines[+b.dataset.tonotes]; const txt = [cleanText(l.text), l.note].map((x) => String(x || "").trim()).filter(Boolean).join(" — "); f.summary = [f.summary.trim(), txt].filter(Boolean).join("\n"); f.lines.splice(+b.dataset.tonotes, 1); formRender(); return; }
     if ((b = t.closest("[data-addcat]"))) { read(); const i = +b.dataset.addcat; const l = f.lines[i]; if (!l) return;

@@ -291,6 +291,8 @@ button.ntext{background:none;border:0;padding:0;margin:0;font:inherit;text-align
 .od .line .li-note{font-size:.9rem}
 .od .line .x{border:0;background:none;color:var(--muted);font-size:1.2rem;cursor:pointer;min-height:44px}
 .od .line .x:hover{color:var(--bad)}
+.od .line .lact{display:flex;flex-direction:column;align-items:center;justify-content:space-between;align-self:stretch;gap:2px}.od .line .lact .x{min-height:32px}
+.od .line .ldup{background:none;border:0;padding:6px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;border-radius:8px;opacity:.75}.od .line .ldup svg{width:16px;height:16px}.od .line .ldup:hover,.od .line .ldup:focus-visible{opacity:1;color:var(--fg)}
 .od .na{display:flex;align-items:center;min-height:44px;color:var(--muted);font-size:.9rem;padding-left:4px}
 .od .colorpair{display:flex;gap:6px}
 .od .flag{display:inline-block;font:600 .74rem var(--body);color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:2px 10px}
@@ -298,7 +300,7 @@ button.ntext{background:none;border:0;padding:0;margin:0;font:inherit;text-align
 .od .flag.ok{color:var(--n-green);background:var(--n-green-bg)}
 .od .utk{display:inline-flex;align-items:center;gap:6px;font:600 .8rem var(--body);color:var(--muted);text-transform:none;letter-spacing:0;cursor:pointer;min-height:44px}
 .od .utk input{width:16px;height:16px;padding:0}
-@media (max-width:900px){.od .lhead{display:none}.od .line .na{display:none}.od .line{grid-template-columns:1fr 72px 36px}.od .line .szc,.od .line .clc,.od .line .ntc{grid-column:1/-1}.od .line .x{grid-column:3;grid-row:1}.od .line input[data-lf="qty"]{grid-column:2;grid-row:1}}
+@media (max-width:900px){.od .lhead{display:none}.od .line .na{display:none}.od .line{grid-template-columns:1fr 72px 36px}.od .line .szc,.od .line .clc,.od .line .ntc{grid-column:1/-1}.od .line .lact{grid-column:3;grid-row:1}.od .line input[data-lf="qty"]{grid-column:2;grid-row:1}}
 .ta{position:relative}
 .od .line .pname .ta{flex:1 1 220px;min-width:0}.od .line input.li-prod{font-weight:700;background:transparent;border-color:transparent;box-shadow:none;padding-left:6px}.od .line input.li-prod:hover,.od .line input.li-prod:focus{background:var(--surface);border-color:var(--line)}
 .ta-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:16px;max-height:280px;overflow:auto;box-shadow:0 14px 30px var(--drop)}
@@ -669,7 +671,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612012139","./orders.js":"./orders.js?v=2612012139","./printplan.js":"./printplan.js?v=2612012139","./inventory.js":"./inventory.js?v=2612012139","./collections.js":"./collections.js?v=2612012139","./items.js":"./items.js?v=2612012139"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612020815","./orders.js":"./orders.js?v=2612020815","./printplan.js":"./printplan.js?v=2612020815","./inventory.js":"./inventory.js?v=2612020815","./collections.js":"./collections.js?v=2612020815","./items.js":"./items.js?v=2612020815"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";
