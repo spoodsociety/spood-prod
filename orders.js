@@ -599,8 +599,8 @@ const schemeColors = (id) => { const s = id && cat.schemes.get(id); return s ? {
 function productColors(p) {
   const s1 = new Set(((p.offered || {})["1"] || [])), s2 = new Set(((p.offered || {})["2"] || []));
   for (const v of cat.variants) if (v.product_id === p.id && v.color_scheme_id !== "standard") { const c = schemeColors(v.color_scheme_id); if (c.c1) s1.add(c.c1); if (c.c2) s2.add(c.c2); }
-  const any = s1.size || s2.size || p.picks_color;
-  return { any, s1: [...s1], s2: [...s2], two: s2.size > 0 || /floor|insert/i.test(p.category || "") && s1.size > 0 };
+  const any = s1.size || s2.size || p.picks_color || !!p.color_follows;
+  return { any, s1: [...s1], s2: [...s2], two: s2.size > 0 || !p.color_follows && /floor|insert/i.test(p.category || "") && s1.size > 0 };
 }
 // a product made in one size gets it; one made in several gets no size until a person picks one (the form never chooses)
 const defaultSize = (p, want) => { const codes = (p.size_codes || []).map((s) => s.code); if (want && codes.includes(want)) return want; return codes.length === 1 ? codes[0] : codes.length ? "" : "standard"; };
@@ -614,6 +614,7 @@ export function pickState(l) {
   if (c1) scheme = schemeFor(c1, c2);
   else {
     scheme = p.default_scheme || "";
+    if (!scheme && p.color_follows && cat.varByKey.get(vkey(p.id, size, "standard", opt))) scheme = "standard"; // a piece whose color follows another: with no color it is still the plain item
     if (!scheme) { const at = [...new Set(cat.variants.filter((v) => v.product_id === p.id && v.size_code === size && v.option_code === opt).map((v) => v.color_scheme_id))];
       if (at.length === 1) scheme = at[0]; else { const all = [...new Set(cat.variants.filter((v) => v.product_id === p.id && v.option_code === opt).map((v) => v.color_scheme_id))]; if (all.length === 1) scheme = all[0]; else if (p.picks_color || all.length > 1 || pc.s1.length || pc.s2.length) return { status: "unresolved", reason: "needs color" }; else scheme = "standard"; } }
   }
@@ -670,8 +671,12 @@ const snap = (f) => JSON.stringify(f);
 // a piece whose color follows the order's collection (Bowl Feeder): products.color_by_collection, "*" = any other order.
 // The form's collection decides; with none picked, the pieces that belong to one collection do. Two answers = the person picks.
 const collColor = (f, p) => { const m = p.color_by_collection; if (!m) return ""; const ids = f.collection ? [f.collection] : f.lines.filter((l) => l.kind === "pick" && l.product_id !== p.id).map((l) => (cat.byProduct.get(l.product_id) || {}).collections || []).filter((c) => c.length === 1).map((c) => c[0]); const hits = [...new Set(ids.map((id) => m[id]).filter(Boolean))]; return hits.length === 1 ? hits[0] : hits.length ? "" : m["*"] || ""; };
-// fills an empty color, and follows the collection while the color is still the one filled in here; a color the person picked stays
-function fillColorDefaults(f) { for (const l of f.lines) { if (l.kind !== "pick") continue; const p = cat.byProduct.get(l.product_id); if (!p || !p.color_by_collection) continue; if (l.c1 && !(l.cdef && schemeFor(l.c1, l.c2) === l.cdef)) continue; const s = collColor(f, p); if (!s || (l.c1 && s === l.cdef)) continue; const c = schemeColors(s); if (!c.c1) continue; l.c1 = c.c1; l.c2 = c.c2; l.cdef = s; } }
+// a piece whose color follows another piece on the order (Yeti Background Insert, Yeti Snow Floor Wrap -> the Yeti Hide): products.color_follows.
+// One single color across that piece's lines = that color; none, several, or a two-color piece = the person picks.
+const followColor = (f, p) => { const ls = f.lines.filter((l) => l.kind === "pick" && l.product_id === p.color_follows && l.c1); const s = [...new Set(ls.map((l) => schemeFor(l.c1, l.c2)))]; return s.length === 1 && !ls.some((l) => l.c2 && l.c2 !== l.c1) ? s[0] : ""; };
+// fills an empty color, and follows the collection (or the piece it follows) while the color is still the one filled in here; a color the person picked stays.
+// A saved line is never filled from another piece: opening an order does not change it.
+function fillColorDefaults(f) { for (const l of f.lines) { if (l.kind !== "pick") continue; const p = cat.byProduct.get(l.product_id); if (!p || !(p.color_by_collection || p.color_follows)) continue; if (l.c1 && !(l.cdef && schemeFor(l.c1, l.c2) === l.cdef)) continue; if (p.color_follows && l.uid) continue; const s = p.color_follows ? followColor(f, p) : collColor(f, p); if (!s || (l.c1 && s === l.cdef)) continue; const c = schemeColors(s); if (!c.c1) continue; l.c1 = c.c1; l.c2 = c.c2; l.cdef = s; } }
 const encSize = (f) => { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); return e ? e.size_code : ""; };
 const encDoorOf = (f) => { const e = f.lines.find((l) => l.kind === "pick" && l.product_id === "enclosure"); return e ? e.option_code || "standard" : "standard"; };
 // door options the catalog has for an enclosure size (standard = latch door); a size with only one door shows no choice
