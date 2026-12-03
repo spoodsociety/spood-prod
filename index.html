@@ -162,6 +162,7 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
 .nstat{border:0;cursor:pointer;font-family:inherit}.nstat:hover{filter:brightness(.95)}.nstat:disabled{cursor:progress}
 .nsthint{font:inherit;font-size:.74rem;line-height:1.2;padding:2px 8px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--muted);cursor:pointer}
 .nsthint:hover{border-style:solid;color:var(--fg)}
+.nstatwrap{position:relative}.nstatrow>.nsthint{position:absolute;right:0;top:0;background:var(--n-card)}.nstatrow>.nsthint.warn{top:2px}
 .nsthint.warn{cursor:default;border:1.5px solid var(--warn);color:var(--warn);width:17px;height:17px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.68rem;line-height:1}
 .nsrc{display:flex;flex-direction:column;gap:4px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);font-size:.8rem}.nsrc.pending{border-color:var(--st-out);background:color-mix(in srgb,var(--st-out) 8%,transparent)}
 .nsrchead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.nsrchead .btn.mini{margin-left:auto}
@@ -193,6 +194,8 @@ button.ntext{background:none;border:0;padding:0;margin:0;font:inherit;text-align
 .npack:checked{background:var(--muted);border-color:var(--muted)}
 .npack:checked::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
 .npack:disabled{border-style:dashed;opacity:.55;background:transparent;cursor:not-allowed}
+.npack{position:relative}.npack::before{content:"";position:absolute;inset:-8px -9px}
+.nline.saving{opacity:.55}
 .nline.s-print .npack:disabled,.nline.s-printing .npack:disabled{display:none}
 .bvst{width:20px;height:20px;margin-top:2px;border-radius:50%;border:0;padding:0;background:none;cursor:pointer}
 .s-print>.bvst{background:radial-gradient(circle,var(--st-print) 6.5px,transparent 7px)}
@@ -671,7 +674,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612020815","./orders.js":"./orders.js?v=2612020815","./printplan.js":"./printplan.js?v=2612020815","./inventory.js":"./inventory.js?v=2612020815","./collections.js":"./collections.js?v=2612020815","./items.js":"./items.js?v=2612020815"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612030220","./orders.js":"./orders.js?v=2612030220","./printplan.js":"./printplan.js?v=2612030220","./inventory.js":"./inventory.js?v=2612030220","./collections.js":"./collections.js?v=2612030220","./items.js":"./items.js?v=2612030220"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";

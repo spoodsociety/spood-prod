@@ -74,7 +74,7 @@ export async function loadPlan(force = false) {
     if (loaded && (pending.length || saving || db.lastWriteAt() > asked)) { refresh(); return; }
     const row = Array.isArray(rows) ? rows.find((r) => r.key === KEY) : null;
     if (!row) { if (!loaded) { state = freshShared(); VERSION = 0; } }
-    else if (!row.same && (VERSION == null || row.version >= VERSION)) { state = adopt(row.value); VERSION = row.version; }
+    else if (!row.same && (VERSION == null || row.version >= VERSION)) { if (loaded && row.version !== VERSION) history = []; state = adopt(row.value); VERSION = row.version; } // someone else changed the plan: this tab's Undo copies are older than their change and would wipe it
     loaded = true; loadErr = ""; planAt = asked;
   } catch (e) { loadErr = db.errText(e); }
   refresh();
@@ -94,6 +94,7 @@ async function flush() {
   } catch (e) {
     if (e instanceof db.RpcError && e.stale) {
       try { const rows = await db.readAppState([KEY], {}); const row = rows.find((x) => x.key === KEY); state = row ? adopt(row.value) : freshShared(); VERSION = row ? row.version : 0;
+        history = []; if (pending.some((a) => a.name === "restore")) { pending = pending.filter((a) => a.name !== "restore"); toast("Undo not applied: someone else changed the plan", true); } // an Undo is this tab's older copy of the whole plan
         for (const a of pending) { try { actions[a.name](...a.args); } catch (x) { console.error(x); } }
         saving = false; saveErr = ""; persist(); render(); return;
       } catch (x) { saveErr = db.errText(x); }
@@ -280,7 +281,8 @@ actions.restore = (snapStr) => { const s = JSON.parse(snapStr); for (const k of 
    A person's word in Bin View wins over the plan: a piece marked Done (printed) or packed there, or whose order is Done or changed,
    leaves whatever batch it is in (queued, printing or in review); a batch with nothing left disappears. Finalized batches are history and stay. */
 function binCleanup() {
-  if (!loaded || !store.loadedAt) return; let changed = false; const notes = [];
+  // only against orders this tab has just read: an old or failed read would take freshly queued pieces off the printers
+  if (!loaded || !store.loadedAt || store.err || Date.now() - store.loadedAt > 60000) return; let changed = false; const notes = [];
   // why a piece no longer belongs in a live batch, or "" if it still does
   const settled = (pieceId) => { const pc = PIECE_BY_ID.get(pieceId); if (!pc) return "order done or changed"; if (pc.bin === "done") return "packed in Bin View"; if (pc.bin === "printed" && LINE_BY_UID.get(pc.line)?.l.print_src !== "plan") return "marked Done in Bin View"; return ""; };
   for (const pr of PRINTERS) state.lanes[pr] = state.lanes[pr].filter((b) => {

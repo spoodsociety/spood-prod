@@ -19,7 +19,7 @@ export const toks = (s) => String(s || "").toLowerCase().replace(/&/g, " and ").
    swaps the button out from under the pointer and the click never arrives (the first tap on Save does nothing). afterPress runs fn now when nothing is
    being pressed, otherwise just after the press ends, once the click has been delivered. */
 const PRESS = { down: false };
-if (typeof document !== "undefined") { document.addEventListener("pointerdown", () => { PRESS.down = true; }, true); for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { PRESS.down = false; }, true); }
+if (typeof document !== "undefined") { document.addEventListener("pointerdown", () => { PRESS.down = true; }, true); for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { PRESS.down = false; }, true); window.addEventListener("blur", () => { PRESS.down = false; }); }
 export const pressing = () => PRESS.down;
 export function afterPress(fn) {
   if (!PRESS.down) return fn();
@@ -54,7 +54,12 @@ export function confirmBox({ title, body, ok = "OK", danger = false }) {
 export const store = { orders: [], open: [], inv: [], invById: new Map(), sources: [], loadedAt: null, doneAt: null, err: "", errs: {}, listeners: new Set(), busy: new Set() };
 export const onChange = (fn) => { store.listeners.add(fn); return () => store.listeners.delete(fn); };
 // a screen that fails to draw must say so, not freeze on stale content
-export function emit() { for (const fn of store.listeners) { try { fn(); } catch (e) { console.error(e); toast("⚠ A screen couldn't update: " + ((e && e.message) || e) + " — reload the page", true); } } }
+// A redraw swaps the boxes and buttons on screen. One that lands between a finger going down and coming up eats that tap: nothing is saved and nothing says so
+// (a line ticked right after another one "didn't stick"). So while something is being pressed the redraw waits for the press to end.
+let emitDue = false;
+export function emit() {
+  if (PRESS.down) { if (!emitDue) { emitDue = true; afterPress(() => { emitDue = false; PRESS.down = false; emit(); }); } return; }
+  for (const fn of store.listeners) { try { fn(); } catch (e) { console.error(e); toast("⚠ A screen couldn't update: " + ((e && e.message) || e) + " — reload the page", true); } } }
 export const setErr = (key, msg) => { if (msg) store.errs[key] = msg; else delete store.errs[key]; };
 
 // Open orders are small and change all day: every refresh reads them. Done orders are the bulk (hundreds, growing) and only change
@@ -355,7 +360,8 @@ function lineHtml(o, l, cardTag = "") {
     : `<span class="bvbox" data-tip="${l.packed ? "Packed" : packable ? "Mark packed" : "Can't pack yet"}"><input type="checkbox" class="npack" data-pack="${key}" data-oid="${o.id}" data-from="${pull ? "shelf" : "print"}" ${l.packed ? "checked" : ""} ${packable && !busy ? "" : "disabled"} aria-label="Packed: ${esc(cleanText(l.text))}"></span>`;
   const dot = (e.st === "print" || e.st === "printing") && !l.packed ? `<button type="button" class="bvst" data-binopen="${key}" aria-label="${LAB[e.st]}: change status" tabindex="-1"></button>` : "";
   const text = canMark ? `<button type="button" class="ntext" data-binopen="${key}" aria-haspopup="menu" aria-expanded="${open}" data-tip="${esc(tip)}">${tagHtml}${glue(label, icon)}</button>` : `<span class="ntext" ${head ? "" : `data-tip="${esc(tip)}"`}>${head ? `<span class="nenc">${esc(label)}</span>${encDoor(l)}` : tagHtml + glue(label, icon)}</span>`;
-  const stockBubble = head && r && r.in_stock != null && !l.packed ? (() => { const n = Number(r.in_stock) || 0; const need = owed.get(r.id) || 0; if (e.st === "shelf") return ""; return `<span class="bvstock ${n < 1 ? "out" : ""}" title="${n < 1 ? "Out of stock" : n + " on the shelf"} · ${need} open orders need one">${SV(IC.shelfunit, "")}${n}${n < 1 ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Out of stock"><path d="M12 3 2.5 20h19z"/><path d="M12 9v5"/><path d="M12 17.5h.01"/></svg>` : ""}</span>`; })() : "";
+  // an enclosure ticked packed keeps the slot its shelf bubble had (hidden), so its heading keeps its height and the lines under it stay where they were
+  const stockBubble = head && r && r.in_stock != null && (!l.packed || e.from !== "shelf") ? (() => { const n = Number(r.in_stock) || 0; const need = owed.get(r.id) || 0; if (e.st === "shelf") return ""; return `<span class="bvstock ${n < 1 ? "out" : ""}"${l.packed ? ' style="visibility:hidden" aria-hidden="true"' : ""} title="${n < 1 ? "Out of stock" : n + " on the shelf"} · ${need} open orders need one">${SV(IC.shelfunit, "")}${n}${n < 1 ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Out of stock"><path d="M12 3 2.5 20h19z"/><path d="M12 9v5"/><path d="M12 17.5h.01"/></svg>` : ""}</span>`; })() : "";
   const opt = (st, lab, on) => `<button type="button" role="menuitemradio" aria-checked="${!!on}" data-ls="${st}" data-uid="${key}" data-oid="${o.id}" class="nm-${st || "reset"}">${on ? "✓ " : ""}${lab}</button>`;
   const pkOpt = `<button type="button" role="menuitemcheckbox" aria-checked="${!!l.packed}" data-packbtn="${key}" data-oid="${o.id}" data-from="${pull ? "shelf" : "print"}" data-set="${l.packed ? "0" : "1"}" class="nm-pack">${l.packed ? "✓ Packed (tap to unpack)" : "Mark as packed"}</button>`;
   let menu = "";
@@ -374,7 +380,8 @@ function lineHtml(o, l, cardTag = "") {
     menu = `<div class="nmenu" role="menu" aria-label="Status for ${esc(cleanText(l.text))}">${menu}</div>`;
   }
   const err = store.errs["l:" + key] ? `<div class="err lerr">${esc(store.errs["l:" + key])}</div>` : "";
-  return `<div class="nline ${cls}" data-line="${key}">${dot || box}${text}${stockBubble}${sub}${dimsHtml}${noteHtml}${busy ? `<span class="bvsub">Saving…</span>` : ""}${err}${menu}</div>`;
+  // a line that is saving dims in place: a "Saving…" row under it pushed every line below down and back up, right where the next tick was aimed
+  return `<div class="nline ${cls}${busy ? " saving" : ""}" data-line="${key}"${busy ? ' aria-busy="true"' : ""}>${dot || box}${text}${stockBubble}${sub}${dimsHtml}${noteHtml}${err}${menu}</div>`;
 }
 
 // a sale item as the platform reported it: "2 × Silk Cocoon Hide — Set of 3 · Back Mount"
@@ -418,11 +425,15 @@ export function cardHtml(o) {
 }
 
 // Redrawing the board must not move it: keep the column scroll and the page position across every refresh and click.
+// The board is swapped only when it would look different: a refresh that changed nothing leaves the screen (and whatever is being tapped) alone.
 export function binRender() {
   const box = $("#binList"); if (!box) return;
+  const sink = { html: null, set innerHTML(v) { this.html = v; } }; binDraw(sink);
+  if (sink.html == null || (box.__html === sink.html && box.firstChild)) return;
   const board = box.querySelector(".nboard"); const left = board ? board.scrollLeft : 0; const top = window.scrollY;
-  binDraw(box);
-  const nb = box.querySelector(".nboard"); if (nb && left) nb.scrollLeft = left;
+  box.innerHTML = sink.html; box.__html = sink.html;
+  const nb = box.querySelector(".nboard"); const bar = box.querySelector(".nscroll"); if (bar && nb) binScrollbar(bar, nb);
+  if (nb && left) nb.scrollLeft = left;
   if (window.scrollY !== top) window.scrollTo(0, top);
 }
 function binDraw(box) {
@@ -447,13 +458,12 @@ function binDraw(box) {
   const q = ($("#binSearch").value || "").trim().toLowerCase(), pf = ($("#binPlat").value || "").toLowerCase();
   const list = all.filter((o) => (!selDays.size || selDays.has(dk(o))) && (!pf || (o.platform || []).some((p) => p.toLowerCase().includes(pf))) && (!q || [o.customer, o.important, o.order_number, o.state, ...(o.lines || []).map((l) => l.text)].join(" ").toLowerCase().includes(q)));
   const undo = recentDone.filter((x) => Date.now() - x.at < 120000);
-  const undoHtml = undo.length ? `<div class="card binundo"><b>Recently marked Done</b>${undo.map((u) => `<div class="binundo-row"><span>${esc(u.customer)}</span><button type="button" class="btn ghost mini" data-undo="${u.id}">Undo</button></div>`).join("")}</div>` : "";
+  const undoHtml = undo.length ? `<div class="card binundo"><b>Recently marked Done</b>${undo.map((u) => `<div class="binundo-row"><span>${esc(u.customer)}</span><button type="button" class="btn ghost mini" data-undo="${u.id}"${store.busy.has("o:" + u.id) ? " disabled" : ""}>Undo</button></div>`).join("")}</div>` : "";
   if (!list.length) { box.innerHTML = undoHtml + `<div class="card"><div class="empty">${all.length ? "No orders match." : "Bin View is empty. Nothing to pack."}</div></div>`; return; }
   const cols = []; list.forEach((o) => { const k = shipBy(o); let c = cols.find((x) => x.k === k); if (!c) { c = { k, list: [] }; cols.push(c); } c.list.push(o); });
   const colLab = (k) => (k === NO_DATE ? "No ship date" : new Date(k + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }));
   const rows = BIN.layout === "rows";
   box.innerHTML = undoHtml + (rows ? "" : '<div class="nscroll"><div></div></div>') + `<div class="nboard${rows ? " rows" : ""}">${cols.map((c) => `<section class="ncol ${c.k < today ? "over" : c.k === today ? "today" : ""}"><header><span class="nday">${esc(colLab(c.k))}</span><span class="ncount">${plural(c.list.length, "order")}</span>${c.k < today ? '<span class="np np-red">Overdue</span>' : c.k === today ? '<span class="np np-yellow">Today</span>' : c.k === addDays(today, 1) ? '<span class="np np-blue">Tomorrow</span>' : ""}</header><div class="ncards">${c.list.map(cardHtml).join("")}</div></section>`).join("")}</div>`;
-  if (!rows) binScrollbar(box.querySelector(".nscroll"), box.querySelector(".nboard"));
 }
 
 // Done orders, newest first, grouped by the day they were marked Done (Notion imports: their ship date).
