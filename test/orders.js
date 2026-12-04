@@ -548,7 +548,7 @@ function takeOpen(o, uid) {
     if (e.target.closest("[data-no]")) { m.close(); return; }
     const b = e.target.closest("[data-pick]"); if (!b) return; const c = list[+b.dataset.pick]; m.close();
     // the taken line gets our state; ours becomes theirs. Shelf pulls are decided by ship date, so a shelf piece is taken by forcing theirs to print.
-    const mine = c.st === "shelf" ? { uid, print_state: "", print_src: "bin" } : { uid, print_state: c.st, print_src: "bin" };
+    const mine = c.st === "shelf" ? { uid, print_state: "", print_src: "bin" } : { uid, print_state: c.st, print_src: "bin", take_from: c.l.uid }; // take_from: a piece on a printer changes hands in the Print Plan too (hq.plan_move_piece)
     const theirs = { uid: c.l.uid, print_state: c.st === "shelf" ? "nostock" : "print", print_src: "bin" };
     const ok = await act("l:" + uid, () => db.setLineState([mine, theirs]));
     await reloadOrder(o.id); await reloadOrder(c.o.id); load().then(planSync, planSync);
@@ -1057,7 +1057,7 @@ function wireForm(host, custs) {
 function validate(f) {
   const errs = []; if (!f.customer.trim()) errs.push("Add the customer's name"); if (!f.platform.length) errs.push("Pick the platform the order came from"); if (!f.ship_by) errs.push("Pick a ship-by date"); if (!f.lines.length) errs.push("Add at least one item");
   if (f.collection && !f.id) (f.need || []).forEach((k) => errs.push(`Pick the ${k.toLowerCase()}`)); // a new order can't be saved with a collection still waiting on a choice
-  f.lines.forEach((l, i) => { if (l.kind === "text" && !String(l.text).trim()) errs.push(`Line ${i + 1} has no text`); if (l.kind === "pick" && l.size_code === "custom" && !(Number(l.size_1) > 0)) errs.push(`Line ${i + 1}: custom size needs its measurements`); if (l.kind === "pick" && !l.size_code && ((cat.byProduct.get(l.product_id) || {}).size_codes || []).length > 1) errs.push(`Line ${i + 1}: pick a size`); if (l.kind === "pick" && !l.c1 && (cat.byProduct.get(l.product_id) || {}).color_required) errs.push(`Line ${i + 1}: pick a color`); });
+  f.lines.forEach((l, i) => { if (l.kind === "text" && !String(l.text).trim()) errs.push(`Line ${i + 1} has no text`); if (l.kind === "pick" && !l.size_code && ((cat.byProduct.get(l.product_id) || {}).size_codes || []).length > 1) errs.push(`Line ${i + 1}: pick a size`); if (l.kind === "pick" && !l.c1 && (cat.byProduct.get(l.product_id) || {}).color_required) errs.push(`Line ${i + 1}: pick a color`); });
   return errs;
 }
 // form lines -> save_order lines. Catalog picks carry a variant id; a pick the catalog doesn't have yet is made first (hq.pick_variant make).

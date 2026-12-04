@@ -44,12 +44,14 @@ export const errText = (e) => (e instanceof RpcError ? e.message : String((e && 
 const READS = new Set(["read_orders", "inventory_rows", "catalog_options", "resolve_lines", "read_app_state", "pick_collection", "read_collections", "read_item", "backup_data", "unlinked_sources"]); // unlinked_sources is read on every refresh: counted as a write, it made that same refresh look out of date
 let writeAt = 0;
 export const lastWriteAt = () => writeAt;
+const NET = /Failed to fetch|Load failed|NetworkError|fetch failed|network connection/i;
+const offline = (fn) => ({ message: READS.has(fn) ? "No connection" : "No connection. Try again." });
 export async function rpc(fn, args = {}) {
   let res;
   if (!READS.has(fn)) writeAt = Date.now();
   try { res = await sb.rpc(fn, args); }
-  catch (e) { throw new RpcError(fn, { message: "Couldn't reach Supabase: " + ((e && e.message) || e) }); }
-  if (res.error) throw new RpcError(fn, res.error);
+  catch (e) { throw new RpcError(fn, offline(fn)); }
+  if (res.error) throw new RpcError(fn, NET.test(String(res.error.message)) ? offline(fn) : res.error); // supabase-js hands a dropped connection back as "TypeError: Failed to fetch" (Chrome) or "Load failed" (iPhone)
   return res.data;
 }
 

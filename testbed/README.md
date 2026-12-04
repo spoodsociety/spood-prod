@@ -1,0 +1,66 @@
+# Test bed: the real app against a real copy of the database
+
+Built Dec 3, 2026. Before this, checks ran the screens against a recording, which shows what the app sends but never
+runs the database's own rules. Here the app's own files run in Chrome, every call goes to a local Postgres that holds
+live's functions, triggers and data, and each step is checked in the database afterwards.
+
+Nothing here connects to Supabase while a test runs, and nothing can touch live.
+
+## What is in this folder
+
+| File | What it is |
+|---|---|
+| `pull.sql` | The three read-only queries that copy live's schema `hq` (tables, constraints, indexes, views, functions, triggers) and its rows. Run each with the Supabase connector's `execute_sql` on live (`hkllbpipcfzzppbgkzrh`). Each result is too large to show and is saved to a file by the session. |
+| `parse.py` | Turns a saved connector result into JSON. |
+| `build.py` | Builds the local database `spood_base` from those three JSON files: `ddl_raw.json`, `data_rest.json`, `data_orders.json`. Same sort order as live (ICU `en-US`), time zone UTC. |
+| `dbserve.py` | Serves the app's files and answers `/__rpc/<function>` from the local database the way Supabase's API does (named arguments, sets as arrays, a raised exception as HTTP 400 with `message`, `code`). |
+| `stubdb.js` | Stands in for supabase-js in the page. It only forwards calls; no rules live in it. `window.__delay` (ms), `window.__offline`, `window.__fail[fn]` make a slow connection, no connection, or a refusal. |
+| `rigdb.py` | Starts the server and Chrome, makes a fresh copy `spood_run` of `spood_base` for each run, real mouse presses (`press`), database reads (`q`, `q1`). |
+| `flows.py` | The steps people take: enter an order, tick packed, line menu, order status, Print Plan assign/start/finish/finalize, Inventory count, plus `screen_vs_db`. |
+| `a1.py` … `j1.py` | The suites (see the list below). |
+| `run.sh`, `all.sh` | Run one suite with a time limit, or all of them. Output goes to `out_<suite>.txt`; `all.sh` writes `summary.txt`. |
+
+## Set up in a session (about ten minutes)
+
+1. Start Postgres 16 as the `postgres` user on port 54329 (a session has it at `/usr/lib/postgresql/16/bin`):
+   `initdb -D pg -A trust -U postgres`, then `pg_ctl -D pg -o '-p 54329 -c listen_addresses=127.0.0.1 -c unix_socket_directories=/tmp -c fsync=off' start`.
+2. `pip install "psycopg[binary]" playwright --break-system-packages`. Chrome is at `/usr/bin/google-chrome`.
+3. Run the three queries in `pull.sql` on live. Parse each saved result: `python3 parse.py <saved file> ddl_raw.json`, then `data_rest.json`, then `data_orders.json`.
+4. `python3 build.py`. Seven "rematch_lines" lines are expected: constraint triggers are listed twice in the catalog and are created with the other triggers.
+5. Prove the copy: `md5` of every function's text, and of `hq.read_orders('open')`, `hq.catalog_options()`, `hq.read_collections()` and the print plan must equal live's (the queries are at the bottom of `pull.sql`).
+6. `./all.sh`, or `./run.sh a1.py`. `APP_PATH=/next/ ./run.sh c1.py` runs a suite at the preview address.
+
+The pulled data holds customer names. **Keep `ddl_raw.json`, `data_*.json` and every `out_*.txt` out of this repo.**
+The suites use made-up customers that start with "ZZ".
+
+The off-site backup file would be a better source than the three queries, but a session cannot download a workflow artifact (the storage host is blocked).
+
+## To try a database change
+
+Apply the migration file to `spood_base` with `psql -f`, run the suites, then apply it to the test copy and to live and compare `md5(pg_get_functiondef(...))` with the local copy.
+
+## The suites
+
+| Suite | What it does with real presses, and checks in the database |
+|---|---|
+| `a1` | Enter an order; tick and untick a shelf piece; every line-menu state; states after a refresh and a full reload |
+| `a2` | Pack, Mark Done, Undo, Done locked while a line is unpacked, Duplicate, Delete (packed shelf piece goes back) |
+| `c1` | Print Plan: assign, commit, start, finish, finalize; the line follows; pack from a print |
+| `d1` | Form saves on an order that has marks (header, add, quantity, remove); Kelly saving a form or a status from an out-of-date screen |
+| `d2` | Same box ticked by two people; two ticks at the same moment; six ticks on a slow connection; double tap; no connection; a refusal |
+| `e1` | Stock print raises the shelf, Undo; a Done and packed line against Start, Finish, Finalize from someone else's out-of-date plan |
+| `f1` | Inventory count; who gets the shelf piece by ship date; a packed piece stays packed; scrap; scrap too many; count typed while someone packs |
+| `g1` | Line of two; Printing… from Bin View; reset then print; send back from the queue; Needs printing holds while a stock piece prints |
+| `h1` | Real data: open and save every open order in the form; nothing else may change |
+| `h2` | Real data: tick every box that can be ticked, check each, untick all; lines and shelf end where they started |
+| `h3` | Real data: finish and finalize every batch that is printing; lines, shelf, Undo |
+| `h4` | Real data: ten real pieces on five printers, printed, finalized, packed, finished orders marked Done; both people's screens against the database |
+| `i1` | The order flow on a phone-sized screen; Take from another order (printed piece) |
+| `j1` | Take from another order while the piece is printing, and while it waits for review |
+
+## What it does not cover
+
+- Sign-in, and the permissions of the `authenticated` role: calls run as the database owner with a signed-in user's claims set.
+- The published page itself and a real phone's touch screen.
+- `/test/`: it calls functions that only the test copy has. Build the local copy from the test copy (`ibjgaqpzlkcjcuhyedhg`) to run it.
+- Items and Collections editors, Customers, the Etsy and Shopify readers.

@@ -1,0 +1,45 @@
+import asyncio
+from flows import *
+R = Report()
+async def main():
+    rig = await Rig().start(); K = await rig.page("Kristen"); L = await rig.page("Kelly", tab="print")
+    # ---- E1 a stock print raises the shelf count when finalized
+    await go_tab(K, "print"); await view(K, "restock")
+    g = await K.evaluate("document.querySelector('#pqHost [data-act=\"restockAdd\"]').dataset.group"); name = q1("select item from hq.inventory_rows() where id = %s", (g,)); s0 = stock(name); pr = free_printer()
+    await K.fill(f'#rq-{g}', "2"); await K.keyboard.press("Tab"); await asyncio.sleep(0.3)
+    await K.locator(f'#pqHost select[data-act="restockAdd"][data-group="{g}"]').select_option(pr); await settle(K); await asyncio.sleep(0.5)
+    b = next((x for x in reversed(plan()["lanes"][pr]) if x["state"] == "queued"), None)
+    R.check("E1 Restock: two stock pieces are queued on the printer in the database", b and len(b["items"]) == 2, b and [(i.get("spec", {}).get("name"), i.get("stock"), i.get("pieceId")) for i in b["items"]])
+    print("stock item:", name, "before:", s0, "printer:", pr, "batch:", b and b["id"], b and {k: v for k, v in b["items"][0].items() if k != "spec"})
+    bid = b["id"]; await view(K, "queues")
+    for act in ("startBatch", "finishPrinting"): await batch_act(K, act, bid)
+    print("   controls on the batch after Finish:", await K.evaluate("b => [...document.querySelectorAll(`#pqHost [data-batch=\"${b}\"]`)].map(x => x.dataset.act).join(' ')", bid), "| shelf now:", stock(name))
+    await batch_act(K, "finalize", bid); _, b = batch_by_id(bid)
+    print("   after finalize: batch", b and b["state"], "| shelf:", stock(name), "| pendingStock:", str(plan().get("pendingStock"))[:200], "| plan_stock:", q("select variant_id, qty from hq.plan_stock where batch_id=%s", (bid,)))
+    R.check("E1 finalize: the shelf count is up by two", stock(name) == s0 + 2, (s0, stock(name)))
+    await go_tab(K, "inventory"); await asyncio.sleep(0.5)
+    await go_tab(K, "print"); await press(K, "#undoBtn"); await settle(K); await asyncio.sleep(0.5); _, b = batch_by_id(bid)
+    R.check("E1 Undo of the finalize: the shelf count is back", stock(name) == s0 and b and b["state"] == "review", (s0, stock(name), b and b["state"]))
+    await batch_act(K, "finalize", bid); R.check("E1 finalize again: up by two, not four", stock(name) == s0 + 2, (s0, stock(name)))
+    # ---- E2 a line marked Done and packed by a person stays that way whatever the plan does afterwards
+    m0 = stock(MUSH); oid = await new_order(K if await go_tab(K, "bins") is None else K, "ZZ Sticks"); u = {l["item"]: l["uid"] for l in lines(oid)}[MUSH]
+    await go_tab(K, "print"); pr2 = free_printer(); ok = await assign(K, u, pr2); lane, b2 = batch_of(u)
+    R.check("E2 setup: the mushroom is queued on a printer", ok and b2 and b2["state"] == "queued", (ok, lane, b2 and b2["state"]))
+    await press(L, "#refreshBtn"); await settle(L); await view(L, "queues"); await asyncio.sleep(0.4)       # Kelly's plan tab now shows that batch
+    await go_tab(K, "bins"); await menu(K, u, '[data-ls="printed"]'); await tick(K, u); want = ("printed", True, "print", 0)
+    l = line(oid, MUSH); got = (l["ps"], l["packed"], l["pf"], l["st"]); lane, b3 = batch_of(u)
+    R.check("E2 Kristen marks it Done and packed in Bin View", got == want, got)
+    print("   its batch after that:", b2["id"], "piece still in a batch:", bool(b3), b3 and b3["state"])
+    bid2 = b2["id"]; seen = await L.locator(f'#pqHost [data-act="startBatch"][data-batch="{bid2}"]').count()
+    print("   Kelly's out-of-date plan tab still offers Start on it:", bool(seen))
+    for act in ("startBatch", "finishPrinting", "finalize"):
+        if await L.locator(f'#pqHost [data-act="{act}"][data-batch="{bid2}"]').count(): await batch_act(L, act, bid2)
+        l = line(oid, MUSH); got = (l["ps"], l["packed"], l["pf"], l["st"])
+        R.check(f"E2 Kelly presses {act} from her out-of-date plan tab: the line is still Done and packed", got == want, (got, await toast(L)))
+    await asyncio.sleep(22); await settle(K); await settle(L); l = line(oid, MUSH); got = (l["ps"], l["packed"], l["pf"], l["st"])
+    R.check("E2 after both screens refresh on their own: still Done and packed, on Kristen's screen too", got == want and "s-packed" in (await line_class(K, u) or ""), (got, await line_class(K, u)))
+    R.check("E2 the mushroom's shelf count did not change", stock(MUSH) == m0, (m0, stock(MUSH)))
+    await view(L, "needs"); R.check("E2 it is not listed under Needs printing", await L.locator(f'#pqHost select[data-act="pick"][data-piece="{u}"]').count() == 0)
+    R.check("no shelf count below zero", not ledger_ok(), ledger_ok())
+    print("errors K:", K.log["errors"][:3], K.log["console"][:3], "L:", L.log["errors"][:3], L.log["console"][:3]); R.done("E"); await rig.stop()
+asyncio.run(main())
