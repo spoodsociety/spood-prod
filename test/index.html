@@ -490,6 +490,7 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #invHost .body{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:760px){#invHost .body{grid-template-columns:1fr}#invHost .rail{flex-direction:row;overflow-x:auto;position:static}}
 #invHost .rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 60px);display:flex;flex-direction:column;gap:2px}
+@media (max-width:760px){#invHost .rail{flex-direction:row;overflow-x:auto;position:static;scrollbar-width:none}#invHost .rail::-webkit-scrollbar{display:none}#invHost .rail button{flex:none}}
 #invHost .rail button{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;background:transparent;min-height:42px;padding:0 14px;border-radius:999px;cursor:pointer;text-align:left;font:700 .9rem var(--body);color:var(--fg);white-space:nowrap}
 #invHost .rail button:hover{background:var(--check)}
 #invHost .rail button[aria-current="true"]{background:var(--plum);color:var(--ink-on)}
@@ -649,7 +650,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
       <div class="row" style="justify-content:flex-start;gap:8px"><input id="binSearch" type="search" placeholder="Search customer, item or note" aria-label="Search bins" style="flex:1;min-width:160px">
         <select id="binPlat" aria-label="Platform"><option value="">All platforms</option></select><span class="binlay" id="binLay" role="group" aria-label="Layout"><button type="button" data-binlay="cols" title="One column per ship day">▥ Columns</button><button type="button" data-binlay="rows" title="One row per ship day">☰ Rows</button></span></div>
       <details class="fold" data-fold="bininvhow"><summary><span class="sub">When do items come out of inventory?</span></summary>
-        <div class="sub" style="line-height:1.5;margin-top:6px"><b>Only when the whole order is marked Done.</b> Pieces shown in <b>black</b> (pulled from the shelf) come off the matching Inventory item, once per order. Pieces in red, blue or green were printed fresh for this order and never sat on the shelf, so they don't. Packing and the Ready to Pack / Packing steps leave the counts alone. Undo puts the pieces back.</div></details>
+        <div class="sub" style="line-height:1.5;margin-top:6px"><b>When its line is ticked packed.</b> A piece taken from the shelf comes off its Inventory count at that moment, and unticking puts it back. A piece printed fresh for the order never sat on the shelf, so it changes nothing. Mark Done takes only what unticked lines still hold.</div></details>
     </div>
     <div id="binList" class="binlist"><div class="card"><div class="empty">Orders show here once they load.</div></div></div>
   </section>
@@ -674,7 +675,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612030220","./orders.js":"./orders.js?v=2612030220","./printplan.js":"./printplan.js?v=2612030220","./inventory.js":"./inventory.js?v=2612030220","./collections.js":"./collections.js?v=2612030220","./items.js":"./items.js?v=2612030220"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612031845","./orders.js":"./orders.js?v=2612031845","./printplan.js":"./printplan.js?v=2612031845","./inventory.js":"./inventory.js?v=2612031845","./collections.js":"./collections.js?v=2612031845","./items.js":"./items.js?v=2612031845"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";
