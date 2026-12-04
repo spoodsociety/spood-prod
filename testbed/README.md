@@ -59,6 +59,7 @@ Apply the migration file to `spood_base` with `psql -f`, run the suites, then ap
 | `j1` | Take from another order while the piece is printing, and while it waits for review |
 | `k1` | A piece printed for an order shows as stock in its bin and stays with that order until packed; Done by hand counts the same; a stock print never marks an order line Done |
 | `m1` | Small Magnetic: a background insert on a magnetic order is saved in that size and a hide stays Small; latch-size shelf pieces are not offered to it; the two sizes are counted apart; the wrong piece is flagged, never changed, and fixed by picking the size |
+| `n1` | Done is stock: Done adds to an item's stock number, packing takes it out, and a Done piece that leaves a bin any other way (set back, line removed, order deleted) goes to the shelf; a slip, a Take and a plan Undo move nothing. Needs `migrations/20261204_done_is_stock.sql` on the local copy |
 
 ## What it does not cover
 

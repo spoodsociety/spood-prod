@@ -5,7 +5,7 @@ R = Report(); ALIEN = "Alien Figure (Small, GITD Green)"; SNOW = "Snow Window Le
 def S(oid, i=0): l = lines(oid)[i]; return (l["ps"], l["src"], l["packed"], l["pf"], l["st"])
 async def bins_shown(p, name):
     await go_tab(p, "inventory"); await p.fill("#invHost #q", name.split(" (")[0]); await asyncio.sleep(0.6)
-    return await p.evaluate("i => { const t = document.querySelector(`#invHost [data-v=\"${i}\"]`); if (!t) return 'no tile'; const b = t.querySelector('.inbin'); return (b ? b.textContent : 'none') + ' | shelf ' + t.querySelector('.tn').textContent; }", inv_id(name))
+    return await p.evaluate("i => { const t = document.querySelector(`#invHost [data-v=\"${i}\"]`); if (!t) return 'no tile'; const b = t.querySelector('.inbin'); return (b ? b.textContent : 'none') + ' | number ' + t.querySelector('.tn').textContent; }", inv_id(name))
 async def main():
     rig = await Rig().start(); K = await rig.page("Kristen"); L = await rig.page("Kelly", tab="print")
     # K2 a piece printed for an order sits in its bin as stock, and stays there
@@ -14,12 +14,12 @@ async def main():
     for act in ("startBatch", "finishPrinting", "finalize"): await batch_act(L, act, b["id"])
     R.check("K2 printed and finalized for the order: its line is Done", S(a)[:2] == ("printed", "plan"), S(a))
     await press(K, "#refreshBtn"); await settle(K); shown = await bins_shown(K, MUSH)
-    R.check("K2 Inventory shows that piece as stock in a bin, and the shelf count is unchanged", shown.startswith("1 in bins") and shown.endswith("shelf 0") and stock(MUSH) == 0, shown)
+    R.check("K2 Inventory counts that piece as stock (1), marked as in a bin, and the shelf count is unchanged", shown.startswith("1 in bins") and shown.endswith("number 1") and stock(MUSH) == 0, shown)
     await go_tab(K, "bins"); c = await new_order(K, "ZZ Bin Sooner", (("Mushroom Hide", None, "Cherry"),), days=0); uc = lines(c)[0]["uid"]
     R.check("K2 a sooner order for the same item arrives: the piece stays with the order it was printed for", S(a)[:2] == ("printed", "plan") and S(c)[0] == "" and "s-print" in (await line_class(K, uc) or ""), (S(a), S(c), await line_class(K, uc)))
     await set_count(K, MUSH, 1); await go_tab(K, "bins"); await press(K, "#refreshBtn"); await settle(K)
     R.check("K2 a shelf piece is counted in: it goes to the sooner order, and the bin piece is still Done where it was", S(a)[:2] == ("printed", "plan") and "s-shelf" in (await line_class(K, uc) or ""), (S(a), await line_class(K, uc)))
-    shown = await bins_shown(K, MUSH); R.check("K2 Inventory now reads 1 in bins and 1 on the shelf", shown.startswith("1 in bins") and shown.endswith("shelf 1"), shown)
+    shown = await bins_shown(K, MUSH); R.check("K2 Inventory now reads 2 in stock, 1 of them in a bin", shown.startswith("1 in bins") and shown.endswith("number 2"), shown)
     await go_tab(K, "bins"); await tick(K, ua); R.check("K2 packed: it leaves the bin, the shelf count does not move", S(a)[2:] == (True, "print", 0) and stock(MUSH) == 1, (S(a), stock(MUSH)))
     shown = await bins_shown(K, MUSH); R.check("K2 Inventory shows nothing in bins for it after packing", shown.startswith("none"), shown)
     # K3 Done by hand in Bin View counts the same way
