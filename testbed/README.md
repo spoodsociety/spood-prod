@@ -58,6 +58,7 @@ Apply the migration file to `spood_base` with `psql -f`, run the suites, then ap
 | `i1` | The order flow on a phone-sized screen; Take from another order (printed piece) |
 | `j1` | Take from another order while the piece is printing, and while it waits for review |
 | `k1` | A piece printed for an order shows as stock in its bin and stays with that order until packed; Done by hand counts the same; a stock print never marks an order line Done |
+| `m1` | Small Magnetic: a background insert on a magnetic order is saved in that size and a hide stays Small; latch-size shelf pieces are not offered to it; the two sizes are counted apart; the wrong piece is flagged, never changed, and fixed by picking the size |
 
 ## What it does not cover
 

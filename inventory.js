@@ -5,8 +5,8 @@ import { $, esc, plural, store, onChange, owed, rowParts, sizeLabel, sizeOptions
 const PRODUCT_ORDER = ["Cosmic", "Galaxy", "Gothic", "Haunted", "Neon Halloween", "Woodland", "Yeti", "Ocean", "Christmas", "Celestial Bat"];
 const TAIL = ["Floor Inserts", "No collection", "Supplies"];
 const TYPE_ORDER = ["Hide", "Ledge", "Climb", "Floor Insert", "Insert", "Figure", "Part", "Enclosure", "Add-on", "Supply", "Kit", "Set"];
-const SIZE_ORDER = ["Mini", "Sling Size", "Small", "Standard", "Large", "", "Custom", ""];
-const sizeRank = (s) => { const i = SIZE_ORDER.indexOf(s); return i < 0 ? 5 : s ? i : 7; }; // a size not listed sorts after Large
+const SIZE_ORDER = ["Mini", "Sling Size", "Small", "Small Magnetic", "Standard", "Large", "", "Custom", ""];
+const sizeRank = (s) => { const i = SIZE_ORDER.indexOf(s); return i < 0 ? 6 : s ? i : 8; }; // a size not listed sorts after Large
 // An item's type is the one set in Items (inventory_rows.category). Guessing it from the name is only for a row read before that field was there.
 const typeOf = (r) => r.category || (/climb|wall|tree|tower/i.test(r.item) ? "Climb" : /floor|insert|substrate|wrap|panel/i.test(r.item) ? "Floor Insert" : /ledge|rock|cloud|window|bat\b/i.test(r.item) ? "Ledge" : /enclosure|kit|feeder|bowl/i.test(r.item) ? "Supply" : "Hide");
 function collOf(r, type) { const c = r.collection || ""; if (/^floor/i.test(c) || (type === "Floor Insert" && (!c || c === "Natural"))) return "Floor Inserts"; if (!c || c === "Natural" || c === "Other") return /^(Supply|Add-on|Kit|Set|Enclosure)$/.test(type) ? "Supplies" : "No collection"; return c; }
