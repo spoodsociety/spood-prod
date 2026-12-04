@@ -57,6 +57,7 @@ Apply the migration file to `spood_base` with `psql -f`, run the suites, then ap
 | `h4` | Real data: ten real pieces on five printers, printed, finalized, packed, finished orders marked Done; both people's screens against the database |
 | `i1` | The order flow on a phone-sized screen; Take from another order (printed piece) |
 | `j1` | Take from another order while the piece is printing, and while it waits for review |
+| `k1` | A piece printed for an order shows as stock in its bin and stays with that order until packed; Done by hand counts the same; a stock print never marks an order line Done |
 
 ## What it does not cover
 
