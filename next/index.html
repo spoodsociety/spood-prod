@@ -739,9 +739,9 @@ header.top #updated,header.top #whoami{display:none}
       <div class="row"><h2>Bin View</h2><span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="binlay" role="group" aria-label="Show"><button type="button" data-binmode="open" aria-pressed="true">Open</button><button type="button" data-binmode="done" aria-pressed="false">Done</button></span><button class="btn" type="button" id="binNew">+ New order</button></span></div>
       <div class="sub" id="binStatus">Reading orders…</div>
       <div id="binSources" class="nsrcbox" hidden></div>
-      <div class="daychips" id="binDays" role="group" aria-label="Ship day"></div>
+      <div class="daychips" id="binDays" role="group" aria-label="Ready day"></div>
       <div class="row" style="justify-content:flex-start;gap:8px"><input id="binSearch" type="search" placeholder="Search customer, item or note" aria-label="Search bins" style="flex:1;min-width:160px">
-        <select id="binPlat" aria-label="Platform"><option value="">All platforms</option></select><span class="binlay" id="binLay" role="group" aria-label="Layout"><button type="button" data-binlay="cols" title="One column per ship day">▥ Columns</button><button type="button" data-binlay="rows" title="One row per ship day">☰ Rows</button></span></div>
+        <select id="binPlat" aria-label="Platform"><option value="">All platforms</option></select><span class="binlay" id="binLay" role="group" aria-label="Layout"><button type="button" data-binlay="cols" title="One column per ready day">▥ Columns</button><button type="button" data-binlay="rows" title="One row per ready day">☰ Rows</button></span></div>
     </div>
     <div id="binList" class="binlist"><div class="card"><div class="empty">Orders show here once they load.</div></div></div>
     <div class="card binhelp"><details class="fold" data-fold="bininvhow"><summary><span class="sub">When do items come out of inventory?</span></summary>
@@ -768,7 +768,7 @@ header.top #updated,header.top #whoami{display:none}
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612060003","../orders.js":"../orders.js?v=2612060003","./printplan.js":"./printplan.js?v=2612060003","./inventory.js":"./inventory.js?v=2612060003","../collections.js":"../collections.js?v=2612060003","../items.js":"../items.js?v=2612060003","./today.js":"./today.js?v=2612060003"}}</script>
+<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612061450","../orders.js":"../orders.js?v=2612061450","./printplan.js":"./printplan.js?v=2612061450","./inventory.js":"./inventory.js?v=2612061450","../collections.js":"../collections.js?v=2612061450","../items.js":"../items.js?v=2612061450","./today.js":"./today.js?v=2612061450"}}</script>
 <script type="module">
 import * as db from "../supabase.js";
 import * as orders from "../orders.js";
