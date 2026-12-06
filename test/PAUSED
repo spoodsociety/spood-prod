@@ -1,0 +1,4 @@
+test/ is paused (Frankie, Dec 6, 2026). Changes are no longer copied into it, so it falls behind the live app from d9ab963 on.
+It still holds the only copy of the listing-recipes work (orders.js, supabase.js), which live does not have.
+from-test.sh and to-test.sh refuse to run while this file exists. To resume: bring test/ level with the root
+by hand (keep the listing-recipes work), then delete this file.
