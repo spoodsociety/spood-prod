@@ -166,7 +166,8 @@ export function lineSpec(l) {
   const r = invRowOf(l);
   if (r) { const sp = rowParts(r); return { name: sp.base, size: sp.size, color: sp.color, inv: r.id, custom: /^custom$/i.test(sp.size) }; }
   const t = cleanText(l.text).replace(/^\d{1,2}\s*[x×]?\s+(?=[a-z])/i, "");
-  const parts = /\s[-–]\s/.test(t) ? t.split(/\s[-–]\s/) : t.split(/\s*,\s*/);
+  const paren = !/\s[-–]\s/.test(t) && t.match(/^([^(]+?)\s*\((.*(?:,|\b(?:small|large|mini|sling|standard|custom)\b).*)\)\s*$/i); // "Starburst Floor (Custom, White + Ruby Red)": the details are inside the brackets
+  const parts = paren ? [paren[1], paren[2]] : /\s[-–]\s/.test(t) ? t.split(/\s[-–]\s/) : t.split(/\s*,\s*/);
   const name = parts.shift().replace(/\(.*?\)/g, "").trim(); const det = parts.join(", ");
   const sz = (det.match(/sling(?:\s*size)?|small|large|standard/i) || [""])[0];
   const color = det.replace(/sling(?:\s*size)?|small|large|standard|custom/ig, "").replace(/^[,\s]+|[,\s]+$/g, "").replace(/,\s*,/g, ",").trim();

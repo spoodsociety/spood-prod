@@ -399,6 +399,16 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #pqHost .gpc:first-child{border-top:0}
 #pqHost .gpc select{padding:4px 10px;border-radius:999px;font-size:.85rem}
 #pqHost .grp select{padding:4px 10px;border-radius:999px;font-size:.85rem}
+/* Print Plan, Compact: a card per color, a line per item and size */
+#pqHost .compact{columns:280px;column-gap:12px}
+#pqHost .ccard{break-inside:avoid;background:var(--surface);border-radius:16px;box-shadow:var(--bub-sm);padding:8px 12px;margin:0 0 12px}
+#pqHost .ccard.late{box-shadow:var(--bub-sm),inset 4px 0 0 var(--bad)}#pqHost .ccard.due{box-shadow:var(--bub-sm),inset 4px 0 0 var(--warn)}
+#pqHost .ch{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+#pqHost .cr{display:grid;grid-template-columns:1fr auto 3.4em auto;gap:8px;align-items:center;padding:3px 0;font-size:.88rem}
+#pqHost .cr+.cr{border-top:1px dashed var(--line)}
+#pqHost .cn{min-width:0;overflow-wrap:anywhere}
+#pqHost .cd{font-size:.78rem;color:var(--muted);text-align:right}#pqHost .cd.late{color:var(--bad);font-weight:700}#pqHost .cd.due{color:var(--warn);font-weight:700}
+#pqHost .compact select{padding:3px 6px;border-radius:999px;font-size:.82rem;min-width:3.8em;min-height:30px}
 @media (max-width:900px){#pqHost .ghead{display:none}#pqHost .grp>summary{grid-template-columns:1fr 1fr;row-gap:4px}}
 #pqHost .gapbanner{border:1px solid transparent;border-radius:20px;box-shadow:var(--bub-sm);padding:12px 16px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
 #pqHost .gapbanner.big{border-color:var(--bad)}
@@ -675,7 +685,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612041347","./orders.js":"./orders.js?v=2612041347","./printplan.js":"./printplan.js?v=2612041347","./inventory.js":"./inventory.js?v=2612041347","./collections.js":"./collections.js?v=2612041347","./items.js":"./items.js?v=2612041347"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612051801","./orders.js":"./orders.js?v=2612051801","./printplan.js":"./printplan.js?v=2612051801","./inventory.js":"./inventory.js?v=2612051801","./collections.js":"./collections.js?v=2612051801","./items.js":"./items.js?v=2612051801"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";
