@@ -1,6 +1,6 @@
 // Inventory: shelf view (tiles per variation), list view (end-of-day count), counts and adjustments through apply_moves.
 import * as db from "../supabase.js";
-import { $, esc, plural, store, onChange, owed, rowParts, sizeLabel, sizeOptions, toast, modal, reloadInventory, setErr, afterPress, shipBy, fmtDay, cleanText, invRowOf, eff, lineKind, loadCatalog, invalidateCatalog, cat } from "../orders.js";
+import { $, esc, plural, store, onChange, owed, rowParts, sizeLabel, sizeShow, sizeOptions, toast, modal, reloadInventory, setErr, afterPress, shipBy, fmtDay, cleanText, invRowOf, eff, lineKind, loadCatalog, invalidateCatalog, cat } from "../orders.js";
 
 const PRODUCT_ORDER = ["Cosmic", "Galaxy", "Gothic", "Haunted", "Neon Halloween", "Woodland", "Yeti", "Ocean", "Christmas", "Celestial Bat"];
 const TAIL = ["Floor Inserts", "No collection", "Supplies"];
@@ -36,7 +36,7 @@ function build() { const BINS = binStock();
 }
 let D = { V: [], ITEMS: [], COLLS: [] };
 const status = (v) => (!v.tracked ? "nt" : v.need > v.used ? "short" : (v.val ?? 0) <= 0 ? "out" : "ok");
-const label = (v) => [v.size ? sizeLabel(v.size) : "", v.color].filter(Boolean).join(" · ") || "One style";
+const label = (v) => [v.size ? sizeShow({ size: v.size, inv: v.r && v.r.id }) : "", v.color].filter(Boolean).join(" · ") || "One style";
 const shortBy = (v) => Math.max(0, v.need - v.used);
 // "have": on the shelf, needed by an open order, or being edited. The shelf opens on this, so empty boxes do not bury the ones that matter; a search looks everywhere.
 const have = (v) => (v.val ?? 0) > 0 || v.need > 0 || v.bins > 0 || edits.has(v.id);
@@ -45,7 +45,7 @@ function setCount(v, raw) { if (raw === "" || raw == null) return; const n = Mat
 
 function renderFilters() { const c = { have: 0, all: D.V.length, short: 0, out: 0, changed: edits.size }; D.V.forEach((v) => { const s = status(v); if (have(v)) c.have++; if (s === "short") c.short++; if (v.tracked && (v.val ?? 0) === 0) c.out++; }); host.querySelector("#filters").innerHTML = [["have", "On shelf or needed", c.have, ""], ["all", "All items", c.all, ""], ["short", "Short for orders", c.short, "short"], ["out", "Out of stock", c.out, "out"], ["changed", "Changed, not saved", c.changed, "low"]].map(([k, l, n, cls]) => `<button type="button" class="fchip ${cls}" data-filter="${k}" aria-pressed="${filter === k}"><b class="mono">${n}</b><span>${l}</span></button>`).join(""); }
 function renderRail() { const sb = {}, nb = {}; D.V.forEach((v) => { if (status(v) === "short") sb[v.coll] = (sb[v.coll] || 0) + 1; nb[v.coll] = (nb[v.coll] || 0) + 1; }); host.querySelector("#rail").innerHTML = [["all", "All collections"]].concat(D.COLLS.map((c) => [c, c])).map(([k, l]) => { const s = k === "all" ? Object.values(sb).reduce((a, b) => a + b, 0) : sb[k] || 0; return `<button type="button" data-coll="${esc(k)}" aria-current="${coll === k}"><span>${esc(l)}</span>${s ? `<span class="dot" title="${s} short for orders">${s}</span>` : `<span class="cnt">${k === "all" ? D.V.length : nb[k] || 0}</span>`}</button>`; }).join(""); }
-function tile(v) { const s = status(v); const sh = s === "short" ? shortBy(v) : 0; return `<button type="button" class="tile ${s}${edits.has(v.id) ? " changed" : ""}" data-v="${esc(v.id)}" aria-label="${esc(v.item + " " + label(v) + ": " + (v.tracked ? v.val : "not tracked") + " on shelf" + (v.bins ? ", " + v.bins + " in bins" : ""))}"><span class="tl">${v.size && v.color ? `<em>${esc(sizeLabel(v.size))}</em>${esc(v.color)}` : esc(label(v))}${sh ? `<span class="need">short ${sh}</span>` : ""}${v.bins ? `<span class="inbin" title="Printed for an order. In its bin until packed.">${v.bins} in bins</span>` : ""}${v.used ? `<span class="held" title="${v.used} promised to open orders">${v.used} committed · ${Math.max(0, (v.val || 0) - v.used)} free</span>` : ""}</span><span class="tn">${v.tracked ? v.val + v.bins : "–"}</span></button>`; }
+function tile(v) { const s = status(v); const sh = s === "short" ? shortBy(v) : 0; return `<button type="button" class="tile ${s}${edits.has(v.id) ? " changed" : ""}" data-v="${esc(v.id)}" aria-label="${esc(v.item + " " + label(v) + ": " + (v.tracked ? v.val : "not tracked") + " on shelf" + (v.bins ? ", " + v.bins + " in bins" : ""))}"><span class="tl">${v.size && v.color ? `<em>${esc(sizeShow({ size: v.size, inv: v.r && v.r.id }))}</em>${esc(v.color)}` : esc(label(v))}${sh ? `<span class="need">short ${sh}</span>` : ""}${v.bins ? `<span class="inbin" title="Printed for an order. In its bin until packed.">${v.bins} in bins</span>` : ""}${v.used ? `<span class="held" title="${v.used} promised to open orders">${v.used} committed · ${Math.max(0, (v.val || 0) - v.used)} free</span>` : ""}</span><span class="tn">${v.tracked ? v.val + v.bins : "–"}</span></button>`; }
 function renderShelf() {
   const list = D.ITEMS.filter((it) => coll === "all" || it.coll === coll).map((it) => ({ it, vs: it.vars.filter(passes) })).filter((x) => x.vs.length);
   const by = {}; list.forEach((x) => (by[x.it.coll] ||= []).push(x)); const keys = D.COLLS.filter((c) => by[c]);

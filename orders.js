@@ -150,6 +150,14 @@ export function rowParts(r) {
   return { base: r.product, size: /^standard$/i.test(r.size || "") ? "" : r.size || "", color: [r.color, r.option].filter(Boolean).join(", ") };
 }
 export const sizeLabel = (s) => (!s || /^(standard|default size)$/i.test(s) ? "Small" : s === "Sling Size" ? "Sling" : s);
+// A size made for a door of the enclosure ("Small Magnetic") reads door first: "Magnetic, Small". The same item's plain size is then the latch one: "Latch, Small".
+// The database names variations the same way (hq.variant_name). The stored size does not change; this is only how it is shown.
+const DOOR = /^(.+) (Magnetic)$/;
+let doorInv = null, doorSet = new Set();
+const hasDoor = (r) => { if (doorInv !== store.inv) { doorInv = store.inv; doorSet = new Set(store.inv.filter((x) => DOOR.test(x.size || "")).map((x) => x.product_id + "|" + x.size.replace(DOOR, "$1"))); } return !!r && !!r.product_id && doorSet.has(r.product_id + "|" + r.size); };
+// o: anything with a size and its inventory row id in `inv` (a plan piece, a spec), or an inventory row itself. "" when the item has no door size.
+export function doorShow(o) { const size = (o && o.size) || ""; const m = size.match(DOOR); if (m) return m[2] + ", " + sizeLabel(m[1]); const r = o && (o.product_id ? o : o.inv ? store.invById.get(o.inv) : null); return hasDoor(r) ? "Latch, " + sizeLabel(r.size) : ""; }
+export const sizeShow = (o) => doorShow(o) || sizeLabel(o && o.size);
 // The shop's sizes, in the order every size dropdown lists them. "Sling Size" is the stored name (shown as Sling); a one-size piece is stored as Standard.
 export const SIZE_OPTIONS = ["Large", "Small", "Small Magnetic", "Mini", "Sling Size", "Custom"];
 const oneSizeOnly = (ps) => ps.length > 0 && ps.every((x) => /^standard$/i.test(x));
