@@ -15,6 +15,7 @@ function itemName(base, coll) { let n = base; for (const pre of [coll, ...PRODUC
 let host = null;
 let mode = "shelf", filter = "have", coll = "all", LGROUP = "coll", openV = null, panelMode = "count";
 try { mode = localStorage.getItem("spood.inv.mode") === "list" ? "list" : "shelf"; LGROUP = localStorage.getItem("spood.inv.group") === "type" ? "type" : "coll"; } catch (e) {}
+if (mode === "list") filter = "all"; // a count has to offer the items the app holds at 0 too
 const edits = new Map(); // id -> new count typed in list view (not saved yet)
 const bases = new Map(); // id -> the shelf count the person was looking at when they started that edit (sent as `expect`)
 const touched = new Set(); const OPENC = new Set(), OPENI = new Set();
@@ -50,7 +51,7 @@ function renderShelf() {
   const list = D.ITEMS.filter((it) => coll === "all" || it.coll === coll).map((it) => ({ it, vs: it.vars.filter(passes) })).filter((x) => x.vs.length);
   const by = {}; list.forEach((x) => (by[x.it.coll] ||= []).push(x)); const keys = D.COLLS.filter((c) => by[c]);
   host.querySelector("#list").innerHTML = keys.length ? keys.map((c) => { const xs = by[c]; const pcs = xs.reduce((a, x) => a + x.it.vars.reduce((s, v) => s + Math.max(0, v.val || 0), 0), 0);
-    return `<section class="coll"><h2>${esc(c)} <small>${plural(xs.length, "item")} · ${pcs} on shelf</small></h2><div class="items">` + xs.map(({ it, vs }) => `<div class="item"><div class="iname"><button type="button" class="ilink" data-edititem="${esc(it.vars[0].id)}">${esc(it.name)}</button><small>${esc(it.type)}${it.vars.length > 1 ? " · " + it.vars.length + " variations" : ""}</small></div><div class="tiles">${vs.map(tile).join("")}<button type="button" class="tile add" data-addvar="${esc(it.key)}" aria-label="Add a color or size of ${esc(it.name)}"><span class="tl">+ Add a color<br>or size</span></button></div><div class="itot"><b class="mono">${it.vars.reduce((s, v) => s + Math.max(0, v.val || 0), 0)}</b><small>on shelf</small></div></div>`).join("") + `</div></section>`; }).join("") : `<p class="sub">Nothing matches. Clear the search or pick "All items".</p>`;
+    return `<section class="coll"><h2>${esc(c)} <small>${plural(xs.length, "item")} · ${pcs} on shelf</small></h2><div class="items">` + xs.map(({ it, vs }) => `<div class="item"><div class="iname"><button type="button" class="ilink" data-edititem="${esc(it.vars[0].id)}">${esc(it.name)}</button><small>${esc(it.type)}${it.vars.length > 1 ? " · " + (vs.length < it.vars.length ? vs.length + " of " : "") + it.vars.length + " variations" : ""}</small></div><div class="tiles">${vs.map(tile).join("")}<button type="button" class="tile add" data-addvar="${esc(it.key)}" aria-label="Add a color or size of ${esc(it.name)}"><span class="tl">+ Add a color<br>or size</span></button></div><div class="itot"><b class="mono">${it.vars.reduce((s, v) => s + Math.max(0, v.val || 0), 0)}</b><small>on shelf</small></div></div>`).join("") + `</div></section>`; }).join("") : `<p class="sub">Nothing matches. Clear the search or pick "All items".</p>`;
 }
 function renderList() {
   const vs = D.ITEMS.flatMap((it) => it.vars).filter((v) => v.tracked && passes(v)); const searching = !!((host.querySelector("#q")?.value || "").trim() || filter !== "all");
@@ -275,7 +276,7 @@ export function init() {
     <div id="countView" hidden></div>
     <div class="scrim" id="scrim" hidden></div><aside class="panel" id="panel" hidden aria-label="Item details"></aside>`;
   host.addEventListener("click", (e) => { const t = e.target; let b;
-    if ((b = t.closest("[data-mode]"))) { mode = b.dataset.mode; try { localStorage.setItem("spood.inv.mode", mode); } catch (x) {} openV = null; render(); return; }
+    if ((b = t.closest("[data-mode]"))) { mode = b.dataset.mode; if (mode === "list" && filter === "have") filter = "all"; try { localStorage.setItem("spood.inv.mode", mode); } catch (x) {} openV = null; render(); return; }
     if ((b = t.closest("[data-filter]"))) { filter = b.dataset.filter; render(); return; }
     if ((b = t.closest("[data-coll]"))) { coll = b.dataset.coll; render(); return; }
     if ((b = t.closest("[data-lgroup]"))) { LGROUP = b.dataset.lgroup; try { localStorage.setItem("spood.inv.group", LGROUP); } catch (x) {} render(); return; }

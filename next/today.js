@@ -3,7 +3,7 @@
 // (orders.js `store`); the print plan is read with read_app_state, the same read Print Plan uses.
 // Every button here only switches to another tab.
 import * as db from "../supabase.js";
-import { esc, plural, isoDay, addDays, NO_DATE, store, onChange, eff, lineKind, shipBy, isExpress, obPick, NSTAT, platColor, invRowOf } from "../orders.js";
+import { esc, plural, isoDay, addDays, NO_DATE, store, onChange, eff, lineKind, readyBy, isExpress, obPick, NSTAT, platColor, invRowOf, pressing, afterPress, toast } from "../orders.js";
 
 const KEY = "printplan2/main";
 const PRINTERS = [1, 2, 3, 4, 5, 6];
@@ -77,7 +77,7 @@ function needs(sums, pc) {
   const add = (title, detail, label, go, arg, red) => out.push({ title, detail, label, go, arg: arg || "", red: !!red });
   if (store.err) add("Orders could not be read", store.err, "", "", "", true);
   if (planErr) add("The print plan could not be read", planErr, "", "", "", true);
-  const late = store.open.filter((o) => shipBy(o) < t);
+  const late = store.open.filter((o) => readyBy(o) < t);
   if (late.length) add(plural(late.length, "order is", "orders are") + " overdue", late.slice(0, 3).map((o) => o.customer).join(", ") + (late.length > 3 ? " and " + (late.length - 3) + " more" : ""), "Open", "bins", late[0].id, true);
   const src = (store.sources || []).length;
   if (src) add(plural(src, "sale") + " not entered yet", "Read in from a shop, waiting to become an order", "Open", "bins");
@@ -97,7 +97,7 @@ function needs(sums, pc) {
 
 /* ---------- draw ---------- */
 function shipRow(o, s, t) {
-  const cur = obPick(o.status), late = shipBy(o) < t;
+  const cur = obPick(o.status), late = readyBy(o) < t;
   const state = s.isReady ? "Ready to pack" : [s.toPrint ? s.toPrint + " to print" : "", s.printing ? s.printing + " printing" : ""].filter(Boolean).join(", ") || "Not ready";
   return `<div class="tship"><button type="button" class="tname" data-go="bins" data-arg="${esc(o.id)}">${esc(o.customer)}</button>
     <span class="tplat">${(o.platform || []).map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}${isExpress(o) ? '<span class="np np-red">Express</span>' : ""}${late ? '<span class="np np-red">Overdue</span>' : ""}</span>
@@ -112,24 +112,26 @@ function printerCard(ln) {
     <b>${head ? esc(batchLabel(head)) : review.length ? "Printed, waiting to finalize" : "No batch running"}</b><span style="flex:1"></span>${head ? `<span class="np np-blue"><i></i>Printing</span>` : ""}</div>
     <div class="sub">${head ? plural((head.items || []).length, "piece") + ", " + fmtHours(batchHours(head)) + " print" + (printing.length > 1 ? ", +" + (printing.length - 1) + " more printing" : "") + ". " : ""}${queued.length ? plural(queued.length, "batch", "batches") + " waiting, " + plural(qPieces, "piece") + ", " + fmtHours(qHours) : "Nothing waiting"}</div></div>`;
 }
+let waiting = false;
 function render() {
   if (!host || !visible()) return;
+  if (pressing()) { if (!waiting) { waiting = true; afterPress(() => { waiting = false; render(); }); } return; }
   if (!store.loadedAt && !store.err) { host.innerHTML = '<div class="card"><div class="empty">Reading orders…</div></div>'; return; }
   const t = isoDay(), open = store.open, sums = new Map(open.map((o) => [o.id, orderSum(o)])), pc = pieceCounts(), nd = needs(sums, pc);
-  const due = open.filter((o) => shipBy(o) <= t), dated = open.filter((o) => shipBy(o) > t && shipBy(o) !== NO_DATE);
-  const nextDay = dated.length ? dated.map(shipBy).sort()[0] : null;
-  const shipList = due.length ? due : nextDay ? open.filter((o) => shipBy(o) === nextDay) : [];
+  const due = open.filter((o) => readyBy(o) <= t), dated = open.filter((o) => readyBy(o) > t && readyBy(o) !== NO_DATE);
+  const nextDay = dated.length ? dated.map(readyBy).sort()[0] : null;
+  const shipList = due.length ? due : nextDay ? open.filter((o) => readyBy(o) === nextDay) : [];
   const readyN = shipList.filter((o) => sums.get(o.id).isReady).length;
   const ls = lanes(), printingN = ls.filter((l) => l.batches.some((b) => b.state === "printing")).length, waitingN = sum(ls, (l) => l.batches.filter((b) => b.state === "queued").length);
-  const days = []; for (let i = 0; i < 7; i++) { const d = addDays(t, i); days.push({ label: i ? shortDay(d) : "Today", n: open.filter((o) => shipBy(o) === d).length, now: !i }); }
-  const overdue = open.filter((o) => shipBy(o) < t).length; if (overdue) days.unshift({ label: "Overdue", n: overdue, bad: true });
-  const later = open.filter((o) => shipBy(o) > addDays(t, 6)).length; if (later) days.push({ label: "Later", n: later });
+  const days = []; for (let i = 0; i < 7; i++) { const d = addDays(t, i); days.push({ label: i ? shortDay(d) : "Today", n: open.filter((o) => readyBy(o) === d).length, now: !i }); }
+  const overdue = open.filter((o) => readyBy(o) < t).length; if (overdue) days.unshift({ label: "Overdue", n: overdue, bad: true });
+  const later = open.filter((o) => readyBy(o) > addDays(t, 6)).length; if (later) days.push({ label: "Later", n: later });
   const dmax = Math.max(1, ...days.map((d) => d.n));
   const need = mostNeeded();
   const kpi = (label, value, note, act) => `<div class="kpi"><span>${label}</span><b${act ? ' class="tact"' : ""}>${value}</b><small>${note}</small></div>`;
   host.innerHTML = `
     <div class="kpis">
-      ${kpi("Ship today", due.length, due.length ? `${readyN} ready to pack${overdue ? ", " + overdue + " overdue" : ""}` : nextDay ? `Next: ${esc(longDay(nextDay))}, ${plural(open.filter((o) => shipBy(o) === nextDay).length, "order")}` : "No open orders with a ship date")}
+      ${kpi("Due today", due.length, due.length ? `${readyN} ready to pack${overdue ? ", " + overdue + " overdue" : ""}` : nextDay ? `Next: ${esc(longDay(nextDay))}, ${plural(open.filter((o) => readyBy(o) === nextDay).length, "order")}` : "No open orders with a date")}
       ${kpi("Needs a person", nd.length, nd.length ? esc(nd[0].title) : "All clear", nd.length)}
       ${kpi("Printing now", plan ? `${printingN} of ${PRINTERS.length}` : "…", plan ? (waitingN ? plural(waitingN, "batch", "batches") + " waiting" : "No batch is waiting") : planErr ? "Plan not read" : "Reading the plan…")}
       ${kpi("Pieces to print", pc.toPrint, (pc.printing ? pc.printing + " printing now. " : "") + (!plan ? "" : pc.notQueued ? pc.notQueued + " not on a printer yet" : pc.toPrint ? "All on a printer's queue" : "Nothing to print"))}
@@ -137,9 +139,9 @@ function render() {
     <div class="tcols"><div class="tmain">
       <div class="card"><div class="row"><h2>Needs you</h2>${nd.length ? `<span class="chip watch">${nd.length}</span>` : ""}</div>
         ${nd.length ? nd.map((n) => `<div class="tneed${n.red ? " red" : ""}"><i></i><div><b>${esc(n.title)}</b><span class="sub">${esc(n.detail)}</span></div>${n.go ? `<button type="button" class="btn ghost mini" data-go="${n.go}" data-arg="${esc(n.arg)}">${esc(n.label)}</button>` : ""}</div>`).join("") : '<div class="empty">Nothing is waiting on you.</div>'}</div>
-      <div class="card"><div class="row"><h2>${due.length ? "Shipping today" : nextDay ? "Shipping next: " + esc(longDay(nextDay)) : "Shipping"}</h2><span class="sub">${shipList.length ? `${readyN} of ${plural(shipList.length, "order")} ready to pack` : ""}</span></div>
+      <div class="card"><div class="row"><h2>${due.length ? "Due today" : nextDay ? "Due next: " + esc(longDay(nextDay)) : "Due"}</h2><span class="sub">${shipList.length ? `${readyN} of ${plural(shipList.length, "order")} ready to pack` : ""}</span></div>
         ${shipList.length ? `<div class="tscroll">${shipList.map((o) => shipRow(o, sums.get(o.id), t)).join("")}</div>` : '<div class="empty">No open orders.</div>'}</div>
-      <div class="card"><div class="row"><h2>Orders to ship</h2><span class="sub">${plural(open.length, "open order")}</span></div>
+      <div class="card"><div class="row"><h2>Orders due</h2><span class="sub">${plural(open.length, "open order")}</span></div>
         <div class="tbars" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${days.map((d) => `<div><b>${d.n}</b><i class="${d.bad ? "bad" : d.now ? "now" : ""}" style="height:${Math.max(4, Math.round((d.n / dmax) * 96))}px"></i><span class="sub">${esc(d.label)}</span></div>`).join("")}</div></div>
     </div><div class="tside">
       <div class="card"><div class="row"><h2>Printers</h2><button type="button" class="btn ghost mini" data-go="print">Open plan</button></div>
@@ -155,14 +157,23 @@ function go(tab, arg) {
   if (tab === "print") { document.dispatchEvent(new CustomEvent("spood:printqueue")); return; }
   const b = document.querySelector(`nav.tabs button[data-tab="${tab}"]`); if (!b) return;
   b.click();
-  if (tab === "bins" && arg) setTimeout(() => { const c = document.querySelector(`.ncard[data-ob="${CSS.escape(arg)}"]`); if (!c) return; c.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); }, 80);
+  if (tab === "bins" && arg) {
+    const find = () => document.querySelector(`.ncard[data-ob="${CSS.escape(arg)}"]`);
+    const show = (c) => { c.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); };
+    setTimeout(() => {
+      let c = find(); if (c) return show(c);
+      const all = document.querySelector('#binDays [data-day="all"]'); if (all && all.getAttribute("aria-pressed") !== "true") all.click();
+      const s = document.getElementById("binSearch"); if (s && s.value) { s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); }
+      setTimeout(() => { c = find(); if (c) show(c); else toast("That order is not on the board", true); }, 200);
+    }, 80);
+  }
 }
 
 export function init() {
   panel = document.getElementById("tab-today"); host = document.getElementById("todayHost"); if (!host) return;
   host.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go, b.dataset.arg); });
-  const refresh = () => { if (!visible()) return; render(); if (Date.now() - planAt > 8000) readPlan(); };
+  const refresh = () => { if (!visible()) return; render(); if (Date.now() - planAt > 1500) readPlan(); };
   onChange(refresh);
-  const tab = document.querySelector('nav.tabs button[data-tab="today"]'); if (tab) tab.addEventListener("click", () => setTimeout(refresh, 0));
+  const tab = document.querySelector('nav.tabs button[data-tab="today"]'); if (tab) tab.addEventListener("click", () => setTimeout(() => { planAt = 0; refresh(); }, 0));
   refresh();
 }

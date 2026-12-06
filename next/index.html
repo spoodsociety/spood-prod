@@ -698,11 +698,15 @@ header.top>div:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:
 #tab-bins .binhelp{padding:10px 16px}
 .wrap{gap:12px}
 @media (max-width:620px){
-header.top #updated,header.top #whoami{display:none}
+header.top #updated{display:none}
 .daychips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:2px 4px 4px}.daychips::-webkit-scrollbar{display:none}.daychips button{flex:none}
 #tab-bins>.card:not(#odBinsCard) h2{font-size:1.05rem}
 }
 #pqHost .lanehist{align-self:flex-start}
+#pqHost .orders>.nscroll{grid-column:1/-1;min-width:0}
+.tprow .np{flex:none}
+@media (pointer:coarse),(max-width:620px){#pqHost .pqline>select,#pqHost .pqcard .allto select{min-height:40px}}
+@media (max-width:620px){.toast{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))}}
 @media (min-width:900px){
 #tab-bins>.card:not(#odBinsCard){display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);align-items:center;column-gap:14px}
 #tab-bins>.card:not(#odBinsCard)>.row:first-child,#tab-bins #binStatus,#tab-bins #binSources{grid-column:1/-1}
@@ -768,7 +772,7 @@ header.top #updated,header.top #whoami{display:none}
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612061500","../orders.js":"../orders.js?v=2612061500","./printplan.js":"./printplan.js?v=2612061500","./inventory.js":"./inventory.js?v=2612061500","../collections.js":"../collections.js?v=2612061500","../items.js":"../items.js?v=2612061500","./today.js":"./today.js?v=2612061500"}}</script>
+<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612061751","../orders.js":"../orders.js?v=2612061751","./printplan.js":"./printplan.js?v=2612061751","./inventory.js":"./inventory.js?v=2612061751","../collections.js":"../collections.js?v=2612061751","../items.js":"../items.js?v=2612061751","./today.js":"./today.js?v=2612061751"}}</script>
 <script type="module">
 import * as db from "../supabase.js";
 import * as orders from "../orders.js";

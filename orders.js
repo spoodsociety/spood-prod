@@ -498,7 +498,7 @@ function doneRender(box) {
 }
 
 // Thin scrollbar above the column board, kept in step with the board's own horizontal scroll.
-function binScrollbar(bar, board) {
+export function binScrollbar(bar, board) {
   const track = bar.firstElementChild; let lock = false;
   const size = () => { track.style.width = board.scrollWidth + "px"; bar.style.display = board.scrollWidth > board.clientWidth + 1 ? "" : "none"; };
   const follow = (from, to) => () => { if (lock) return; lock = true; to.scrollLeft = from.scrollLeft; lock = false; };
