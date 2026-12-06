@@ -105,8 +105,8 @@ export async function reloadInventory(catalog = true) { if (catalog) cat.stale =
 /* ===================== order & line rules ===================== */
 export const isExpress = (o) => /express/i.test(o.ship_type || "");
 export const shipBy = (o) => o.ship_by || NO_DATE;
-// Bin View works to a ready-by date: one day ahead of ship by (Dec 6).
-export const readyBy = (o) => (o.ship_by ? addDays(o.ship_by, -1) : NO_DATE);
+// Bin View works to a ready-by date: one day ahead of ship by; an order shipping Monday is ready by Friday (Dec 6).
+export const readyBy = (o) => { if (!o.ship_by) return NO_DATE; const r = addDays(o.ship_by, -1); return new Date(r + "T12:00:00").getDay() === 0 ? addDays(r, -2) : r; };
 // Who gets a piece: soonest ship date first; express first on the same day; then the order the server lists them in (created first).
 export function rank(a, b) { return shipBy(a).localeCompare(shipBy(b)) || (isExpress(b) ? 1 : 0) - (isExpress(a) ? 1 : 0) || String(a.created_at).localeCompare(String(b.created_at)) || a.id.localeCompare(b.id); }
 export const OB_PICK = ["Not started", "Ready to Pack", "Packing", "Done"];
@@ -463,7 +463,7 @@ function binDraw(box) {
   if (done) { doneRender(box); return; }
   const today = isoDay(); const dk = (o) => (readyBy(o) < today ? "overdue" : readyBy(o));
   const all = store.open;
-  const days = [...new Set(all.map(dk))]; BIN.days = BIN.days.filter((k) => days.includes(k)); const selDays = new Set(BIN.days);
+  const days = [...new Set(all.map(dk))].sort((a, b) => (a === "overdue" ? -1 : b === "overdue" ? 1 : a.localeCompare(b))); BIN.days = BIN.days.filter((k) => days.includes(k)); const selDays = new Set(BIN.days);
   const lab = (k) => (k === "overdue" ? "Overdue" : k === NO_DATE ? "No date" : dayLabel(k).replace(/^./, (c) => c.toUpperCase()));
   $("#binDays").innerHTML = [["all", "All", all.length], ...days.map((k) => [k, lab(k), all.filter((o) => dk(o) === k).length])].map(([k, l, n]) => `<button type="button" data-day="${esc(k)}" aria-pressed="${k === "all" ? !selDays.size : selDays.has(k)}" class="${k === "overdue" ? "bad" : k === today ? "warn" : ""}">${esc(l)} <b>${n}</b></button>`).join("");
   const q = ($("#binSearch").value || "").trim().toLowerCase(), pf = ($("#binPlat").value || "").toLowerCase();
@@ -471,7 +471,7 @@ function binDraw(box) {
   const undo = recentDone.filter((x) => Date.now() - x.at < 120000);
   const undoHtml = undo.length ? `<div class="card binundo"><b>Recently marked Done</b>${undo.map((u) => `<div class="binundo-row"><span>${esc(u.customer)}</span><button type="button" class="btn ghost mini" data-undo="${u.id}"${store.busy.has("o:" + u.id) ? " disabled" : ""}>Undo</button></div>`).join("")}</div>` : "";
   if (!list.length) { box.innerHTML = undoHtml + `<div class="card"><div class="empty">${all.length ? "No orders match." : "Bin View is empty. Nothing to pack."}</div></div>`; return; }
-  const cols = []; list.forEach((o) => { const k = readyBy(o); let c = cols.find((x) => x.k === k); if (!c) { c = { k, list: [] }; cols.push(c); } c.list.push(o); });
+  const cols = []; list.forEach((o) => { const k = readyBy(o); let c = cols.find((x) => x.k === k); if (!c) { c = { k, list: [] }; cols.push(c); } c.list.push(o); }); cols.sort((a, b) => a.k.localeCompare(b.k));
   const colLab = (k) => (k === NO_DATE ? "No ship date" : new Date(k + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }));
   const rows = BIN.layout === "rows";
   box.innerHTML = undoHtml + (rows ? "" : '<div class="nscroll"><div></div></div>') + `<div class="nboard${rows ? " rows" : ""}">${cols.map((c) => `<section class="ncol ${c.k < today ? "over" : c.k === today ? "today" : ""}"><header><span class="nday">${esc(colLab(c.k))}</span><span class="ncount">${plural(c.list.length, "order")}</span>${c.k < today ? '<span class="np np-red">Overdue</span>' : c.k === today ? '<span class="np np-yellow">Today</span>' : c.k === addDays(today, 1) ? '<span class="np np-blue">Tomorrow</span>' : ""}</header><div class="ncards">${c.list.map(cardHtml).join("")}</div></section>`).join("")}</div>`;
