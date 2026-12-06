@@ -714,8 +714,9 @@ const fitOf = (code) => { for (const s of (cat.byProduct.get("enclosure") || {})
 const fitDoor = (f, base) => { const ds = [...new Set(f.lines.filter((x) => x.kind === "pick" && x.product_id === "enclosure" && x.size_code === base).map((x) => x.option_code || "standard"))]; return ds.length === 1 ? ds[0] : ""; };
 // the size this piece should be for the order's enclosure, when that is not the size it has and the item is made in it (mirrors hq.fit_check)
 const fitWant = (f, l) => { if (!f || l.kind !== "pick" || l.product_id === "enclosure" || !l.size_code) return ""; const o = fitOf(l.size_code); if (!o.door) return ""; const d = fitDoor(f, o.base); if (!d) return ""; const want = doorSize(o.base, d); return want !== l.size_code && madeIn(cat.byProduct.get(l.product_id), want) ? want : ""; };
-// A new line takes the size that fits the order's enclosure. A saved line, or one a person set, keeps its own: a difference is flagged (fitSays), never changed quietly.
-function fillFit(f) { for (const l of f.lines) { if (l.uid || l.fitSet) continue; const w = fitWant(f, l); if (w) l.size_code = w; } }
+// A piece takes the size that fits the order's enclosure, on a new line and on a saved one (Frankie, Dec 5). Left alone, and flagged (fitSays):
+// a size a person picked in this form, a packed line, a Done line. A saved line that changes is said once, so it is never changed quietly.
+function fillFit(f) { let n = 0, door = ""; for (const l of f.lines) { if (l.fitSet || l.packed || l.print_state === "printed") continue; const w = fitWant(f, l); if (!w) continue; l.size_code = w; if (l.uid) { n++; door = doorName(fitOf(w).door); } } if (n) toast(`${plural(n, "piece")} sized for the ${door} enclosure`); }
 const fitSays = (f, l) => { const w = fitWant(f, l); return w ? "Enclosure is " + doorName(fitOf(w).door) : ""; };
 
 /* sale-parse:start */
@@ -1129,7 +1130,7 @@ async function saveForm() {
     });
     F.busy = false;
     if (r && Array.isArray(r.duplicates) && r.duplicates.length) toast(`Saved. Order #${f.order_number} is also on: ${r.duplicates.map((d) => d.customer).join(", ")}`, true); else toast(`Saved ${f.customer.trim()}${openWord(f, r)}`);
-    closeForm(); await reloadOrder(f.id); if (cat.stale) await loadCatalog(); load();
+    closeForm(); await reloadOrder(f.id); if (cat.stale) await loadCatalog(); if (linesChanged) load().then(planSync, planSync); else load();
   } catch (e) { F.busy = false; F.errors = [db.errText(e)]; formRender(); }
 }
 

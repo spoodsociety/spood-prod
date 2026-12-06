@@ -30,7 +30,7 @@ async def main():
     await head(K, "ZZ Wrong Fit", "magnetic"); await add_item(K, BG, size="Small"); await save_form(K); w = order("ZZ Wrong Fit")[-1]["id"]; fl = await flags(K, w)
     R.check("M4 a Small piece on a magnetic order saves as entered and is flagged Enclosure is Magnetic", BG + " (Latch, Small)" in names(w) and any("Magnetic" in x for x in fl), (names(w), fl))
     await press(K, f'.ncard[data-ob="{w}"] [data-obedit]'); await asyncio.sleep(0.8); await K.fill('[data-f="state"]', "ZZ"); await K.keyboard.press("Tab"); await save_form(K)
-    R.check("M4 opening and saving that order changes no line", BG + " (Latch, Small)" in names(w), names(w))
+    R.check("M4 opening and saving that order sizes the piece for the enclosure (Dec 5)", BG + " (Magnetic, Small)" in names(w), names(w))
     await press(K, f'.ncard[data-ob="{w}"] [data-obedit]'); await asyncio.sleep(0.8); i = await K.evaluate("[...document.querySelectorAll('#odHost select[data-lf=\"size_code\"]')].find(s => [...s.options].some(o => o.textContent.trim() === 'Small Magnetic')).dataset.l")
     await K.select_option(f'#odHost select[data-l="{i}"][data-lf="size_code"]', label="Small Magnetic"); await asyncio.sleep(0.4); await save_form(K)
     R.check("M4 picking Small Magnetic on the line clears the flag", BG + " (Magnetic, Small)" in names(w) and not any("Magnetic" in x for x in await flags(K, w)), (names(w), await flags(K, w)))
