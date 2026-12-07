@@ -473,8 +473,10 @@ function binDraw(box) {
   if (!list.length) { box.innerHTML = undoHtml + `<div class="card"><div class="empty">${all.length ? "No orders match." : "Bin View is empty. Nothing to pack."}</div></div>`; return; }
   const cols = []; list.forEach((o) => { const k = readyBy(o); let c = cols.find((x) => x.k === k); if (!c) { c = { k, list: [] }; cols.push(c); } c.list.push(o); }); cols.sort((a, b) => a.k.localeCompare(b.k));
   const colLab = (k) => (k === NO_DATE ? "No ship date" : new Date(k + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  // the column is the ready-by day; the header also says when its orders ship (Dec 7). A Friday column can hold Saturday and Monday.
+  const shipsLab = (c) => { const d = [...new Set(c.list.map(shipBy))].filter((x) => x !== NO_DATE).sort(); return d.length ? ` (ships ${d.map(fmtDay).join(", ")})` : ""; };
   const rows = BIN.layout === "rows";
-  box.innerHTML = undoHtml + (rows ? "" : '<div class="nscroll"><div></div></div>') + `<div class="nboard${rows ? " rows" : ""}">${cols.map((c) => `<section class="ncol ${c.k < today ? "over" : c.k === today ? "today" : ""}"><header><span class="nday">${esc(colLab(c.k))}</span><span class="ncount">${plural(c.list.length, "order")}</span>${c.k < today ? '<span class="np np-red">Overdue</span>' : c.k === today ? '<span class="np np-yellow">Today</span>' : c.k === addDays(today, 1) ? '<span class="np np-blue">Tomorrow</span>' : ""}</header><div class="ncards">${c.list.map(cardHtml).join("")}</div></section>`).join("")}</div>`;
+  box.innerHTML = undoHtml + (rows ? "" : '<div class="nscroll"><div></div></div>') + `<div class="nboard${rows ? " rows" : ""}">${cols.map((c) => `<section class="ncol ${c.k < today ? "over" : c.k === today ? "today" : ""}"><header><span class="nday">${esc(colLab(c.k))}</span><span class="ncount">${plural(c.list.length, "order")}${shipsLab(c)}</span>${c.k < today ? '<span class="np np-red">Overdue</span>' : c.k === today ? '<span class="np np-yellow">Today</span>' : c.k === addDays(today, 1) ? '<span class="np np-blue">Tomorrow</span>' : ""}</header><div class="ncards">${c.list.map(cardHtml).join("")}</div></section>`).join("")}</div>`;
 }
 
 // Done orders, newest first, grouped by the day they were marked Done (Notion imports: their ship date).
