@@ -654,11 +654,16 @@ header.top{background-color:var(--bg);background-image:conic-gradient(var(--chec
 .tcols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
 .tmain{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:20px}
 .tside{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:20px}
-.tneed{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;border-radius:16px;background:var(--warn-soft);box-shadow:inset 0 0 0 1px var(--warn)}
-.tneed>i{width:10px;height:10px;border-radius:50%;background:var(--warn);flex:none}
-.tneed>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column}
-.tneed.red{background:var(--bad-soft);box-shadow:inset 0 0 0 1px var(--bad)}.tneed.red>i{background:var(--bad)}
-.tneed .btn{align-self:center}
+.tneed{padding:0 14px;border-radius:16px;background:var(--warn-soft);box-shadow:inset 0 0 0 1px var(--warn)}
+.tnh{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;background:none;font:inherit;color:inherit;text-align:left}
+button.tnh{cursor:pointer}button.tnh::after{content:"▾";color:var(--muted);font-size:1rem;flex:none;transition:transform .15s}button.tnh[aria-expanded="false"]::after{transform:rotate(-90deg)}
+.tnh>i{width:10px;height:10px;border-radius:50%;background:var(--warn);flex:none}
+.tnh>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.tneed.red{background:var(--bad-soft);box-shadow:inset 0 0 0 1px var(--bad)}.tneed.red .tnh>i{background:var(--bad)}
+.tnl{padding:0 0 6px 22px;max-height:340px;overflow-y:auto}
+.tnr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:5px 0;border-top:1px solid var(--line)}
+.tnr>b,.tnr>.tname{flex:0 1 auto;max-width:100%;font:700 .95rem var(--body)}.tnr>b{padding:6px 0}.tnr>.sub{flex:1 1 180px;min-width:0}
+.tnr.tnf{justify-content:flex-end;padding:8px 0 4px}
 .tscroll{overflow-x:auto}
 .tship{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(110px,1fr) 150px minmax(150px,1fr);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);min-width:640px}
 .tship:first-child{border-top:0}
@@ -772,7 +777,7 @@ header.top #updated{display:none}
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612061751","../orders.js":"../orders.js?v=2612061751","./printplan.js":"./printplan.js?v=2612061751","./inventory.js":"./inventory.js?v=2612061751","../collections.js":"../collections.js?v=2612061751","../items.js":"../items.js?v=2612061751","./today.js":"./today.js?v=2612061751"}}</script>
+<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612061751","../orders.js":"../orders.js?v=2612061751","./printplan.js":"./printplan.js?v=2612061751","./inventory.js":"./inventory.js?v=2612061751","../collections.js":"../collections.js?v=2612061751","../items.js":"../items.js?v=2612061751","./today.js":"./today.js?v=2612070930"}}</script>
 <script type="module">
 import * as db from "../supabase.js";
 import * as orders from "../orders.js";
