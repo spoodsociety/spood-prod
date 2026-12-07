@@ -52,8 +52,22 @@ export async function rpc(fn, args = {}) {
   try { res = await sb.rpc(fn, args); }
   catch (e) { throw new RpcError(fn, offline(fn)); }
   if (res.error) throw new RpcError(fn, NET.test(String(res.error.message)) ? offline(fn) : res.error); // supabase-js hands a dropped connection back as "TypeError: Failed to fetch" (Chrome) or "Load failed" (iPhone)
+  if (!READS.has(fn)) ping();
   return res.data;
 }
+
+/* ---------- live ping: a save here tells every other open screen to read again now, not at its next 20 s refresh (Dec 7) ----------
+   It carries no data and decides nothing: the other screen does its normal read. If it cannot connect, the 20 s refresh still runs. */
+let live = null; let liveOn = false;
+export function onLive(cb) {
+  try {
+    if (live || typeof sb.channel !== "function") return;
+    live = sb.channel("hq-changed");
+    live.on("broadcast", { event: "changed" }, () => { try { cb(); } catch (e) { console.error(e); } }).subscribe((s) => { liveOn = s === "SUBSCRIBED"; });
+  } catch (e) { console.error(e); live = null; }
+}
+export const liveConnected = () => liveOn;
+function ping() { if (!live || !liveOn) return; try { const p = live.send({ type: "broadcast", event: "changed", payload: {} }); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 
 /* ---------- reads ---------- */
 export const readOrders = (status = "all", id = null) => rpc("read_orders", id ? { p_status: status, p_id: id } : { p_status: status });

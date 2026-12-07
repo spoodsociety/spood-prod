@@ -685,7 +685,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612061751","./orders.js":"./orders.js?v=2612061751","./printplan.js":"./printplan.js?v=2612061751","./inventory.js":"./inventory.js?v=2612061751","./collections.js":"./collections.js?v=2612061751","./items.js":"./items.js?v=2612061751"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612071216","./orders.js":"./orders.js?v=2612071216","./printplan.js":"./printplan.js?v=2612071216","./inventory.js":"./inventory.js?v=2612071216","./collections.js":"./collections.js?v=2612071216","./items.js":"./items.js?v=2612071216"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";
@@ -756,10 +756,15 @@ orders.load({ done: true }); // Done orders (the bulk, rarely changing) arrive i
 
 // refresh: on demand, when the tab comes back, and every 20 s while visible — open orders, then the plan (no local copies of server data are kept between loads).
 // Done orders are re-read only by the Refresh button and the Done list; marking Done / Undo updates that one order.
-const refreshAll = async (all = false) => { await orders.load({ done: all === true }); await plan.loadPlan(); }; // orders first: the plan's Bin View sync trusts a plan copy only when it is newer than the orders
+let refreshedAt = Date.now(); let pinged = false;
+const refreshAll = async (all = false) => { refreshedAt = Date.now(); pinged = false; await orders.load({ done: all === true }); await plan.loadPlan(); }; // orders first: the plan's Bin View sync trusts a plan copy only when it is newer than the orders
 document.getElementById("refreshBtn").onclick = () => refreshAll(true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshAll(); });
-setInterval(() => { if (document.visibilityState === "visible" && !orders.refreshHold()) refreshAll(); }, 20000);
+// A refresh is due every 20 s, or at once when another screen saved something (db.onLive). A due refresh that is held (a press, a field, a dialog)
+// runs within 2 s of the hold ending; it used to wait for the next 20 s tick, and a person who kept working could miss tick after tick (Dec 7).
+const refreshDue = () => { if (document.visibilityState === "visible" && (pinged || Date.now() - refreshedAt >= 20000) && !orders.refreshHold()) refreshAll(); };
+setInterval(refreshDue, 2000);
+db.onLive(() => { pinged = true; setTimeout(refreshDue, 150 + Math.random() * 350); });
 window.addEventListener("beforeunload", (e) => { if (plan.planPending()) { e.preventDefault(); e.returnValue = ""; } });
 
 // a tab left open runs old code after a deploy and would keep disagreeing with newer tabs: when a newer version is published, reload once the person is idle

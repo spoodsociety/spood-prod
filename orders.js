@@ -273,10 +273,13 @@ const BIN = { days: [], open: null, stOpen: null, layout: "cols", pinned: {}, mo
 let lastTouch = 0;
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
 document.addEventListener("keydown", () => { lastTouch = Date.now(); }, true);
-export const uiBusy = () => { const a = document.activeElement; return !!(BIN.open || BIN.stOpen || F.form || document.querySelector(".obmodal") || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox") || Date.now() - lastTouch < 4000); };
+const busyWith = (form) => { const a = document.activeElement; return !!(BIN.open || BIN.stOpen || form || document.querySelector(".obmodal") || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox") || Date.now() - lastTouch < 4000); };
+export const uiBusy = () => busyWith(F.form);
 // The 20 s refresh waits on the same things, but never for long: a cursor left in a search box or a menu left open must not freeze the counts.
-// An open form or dialog still holds it (it is being filled in); it catches up as soon as that closes.
-export const refreshHold = () => { if (F.form || document.querySelector(".obmodal")) return true; return uiBusy() && Date.now() - lastTouch < 45000; };
+// A dialog still holds it (it covers the screen); it catches up as soon as that closes. An order form holds it only like a field does:
+// while it is on screen and was touched in the last 45 s. One left open, or left behind on another tab, used to stop this screen
+// reading at all, so other people's changes never showed on it (Dec 7). The form itself is never redrawn by a refresh.
+export const refreshHold = () => { if (document.querySelector(".obmodal")) return true; const t = $("#tab-bins"); return busyWith(F.form && !(t && t.hidden)) && Date.now() - lastTouch < 45000; };
 try { BIN.layout = localStorage.getItem("spood.bin.layout") || "cols"; } catch (e) {}
 const SV = (d, cls) => `<span class="bvicon ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
 const IC = { run: '<path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z"/><path d="M12 7v5l3 2"/>', done: '<path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>', shelf: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/>', out: '<path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 20v-4h-4"/>', shelfunit: '<path d="M4 3v18"/><path d="M20 3v18"/><path d="M4 9h16"/><path d="M4 15h16"/><path d="M4 21h16"/>',

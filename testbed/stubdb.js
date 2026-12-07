@@ -1,7 +1,9 @@
 // Stand-in for supabase-js that sends every call to the local database server. No rules live here.
 const NAME = "__NAME__"; const calls = (window.__calls = []); window.__delay = 120; window.__fail = {}; window.__offline = false;
 export function createClient() {
-  return { auth: { getSession: async () => ({ data: { session: { user: { email: NAME.toLowerCase() + "@example.com", user_metadata: { name: NAME } } } } }), onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; }, signOut: async () => ({}) },
+  return { channel(name) { const bc = new BroadcastChannel("stub-" + name); const hs = []; bc.onmessage = (e) => { if (window.__nolive) return; hs.filter((h) => h.event === e.data.event).forEach((h) => h.cb(e.data)); };
+      const ch = { on(type, f, cb) { hs.push({ event: f.event, cb }); return ch; }, subscribe(cb) { setTimeout(() => cb && cb(window.__nolive ? "CHANNEL_ERROR" : "SUBSCRIBED"), 0); return ch; }, send(m) { (window.__pings = window.__pings || []).push(m); bc.postMessage(m); return Promise.resolve("ok"); } }; return ch; },
+    auth: { getSession: async () => ({ data: { session: { user: { email: NAME.toLowerCase() + "@example.com", user_metadata: { name: NAME } } } } }), onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; }, signOut: async () => ({}) },
     async rpc(fn, args) {
       const rec = { fn, args: JSON.parse(JSON.stringify(args || {})), at: Date.now() }; calls.push(rec); let out;
       try {
