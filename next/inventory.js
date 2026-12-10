@@ -142,7 +142,7 @@ async function addVariation(it) {
   const sizes = prod ? prod.sizes || [] : [...new Set(it.vars.map((v) => v.size).filter(Boolean))]; // sizes this piece already has
   const colors = (opts.colors || []).map((c) => c.name).sort((a, b) => a.localeCompare(b));
   const existing = new Set(it.vars.map((v) => (sizeLabel(v.size || "Standard") + "|" + (v.color || "")).toLowerCase()));
-  const sel = (id, list, cur) => `<select id="${id}">${list.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__other">Other…</option></select>`;
+  const sel = (id, list, cur) => `<select id="${id}">${list.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__other">+ Add Color</option></select>`;
   card.innerHTML = `<h3>Add a color or size</h3><p class="sub"><b>${esc(prod ? prod.name : it.name)}</b>${collName ? " · " + esc(collName) : ""}</p>
     <p class="sub">On the shelf now: ${it.vars.map((v) => esc(label(v))).join(", ")}</p>
     <form class="addvar"><div class="srow"><label>Size<select id="avSize">${sizeOptions(sizes, v0.size || "Small")}</select><input id="avSizeOther" placeholder="Size name" hidden></label>
@@ -177,10 +177,10 @@ async function newItem() {
   let opts; try { opts = await options(); } catch (e) { card.innerHTML = `<h3>Add item</h3><p class="err">⚠ ${esc(db.errText(e))}</p>`; return; }
   const colls = (opts.collections || []).map((c) => c.name); const cats = opts.categories || ["Hide", "Ledge", "Climb", "Floor Insert", "Insert", "Part", "Add-on", "Supply"];
   const colors = (opts.colors || []).map((c) => c.name).sort((a, b) => a.localeCompare(b));
-  const sel = (id, list, first) => `<select id="${id}">${first ? `<option value="">${first}</option>` : ""}${list.map((x) => `<option>${esc(x)}</option>`).join("")}<option value="__other">Other…</option></select><input id="${id}Other" hidden>`;
+  const sel = (id, list, first, other = "Other…") => `<select id="${id}">${first ? `<option value="">${first}</option>` : ""}${list.map((x) => `<option>${esc(x)}</option>`).join("")}<option value="__other">${other}</option></select><input id="${id}Other" hidden>`;
   card.innerHTML = `<h3>Add item</h3><form class="addvar">
     <div class="srow"><label style="flex:2 1 220px">Name<input id="nName" placeholder="e.g. Mushroom Ledge" required></label><label>Collection${sel("nColl", colls, "(none)")}</label><label>Type<select id="nCat">${cats.filter((c) => !/^(Kit|Set|Enclosure)$/.test(c)).map((c) => `<option>${esc(c)}</option>`).join("")}</select></label></div>
-    <div class="srow"><label>Size<select id="nSize">${sizeOptions([], "Small", true)}</select><input id="nSizeOther" placeholder="Size name" hidden></label><label>Color${sel("nC1", colors, "(none)")}</label><label id="nC2wrap" hidden>Color 2${sel("nC2", colors, "(none)")}</label><label>Starting count<input id="nCount" type="number" min="0" max="999" value="0" inputmode="numeric"></label></div>
+    <div class="srow"><label>Size<select id="nSize">${sizeOptions([], "Small", true)}</select><input id="nSizeOther" placeholder="Size name" hidden></label><label>Color${sel("nC1", colors, "(none)", "+ Add Color")}</label><label id="nC2wrap" hidden>Color 2${sel("nC2", colors, "(none)", "+ Add Color")}</label><label>Starting count<input id="nCount" type="number" min="0" max="999" value="0" inputmode="numeric"></label></div>
     <p class="err" id="nErr"></p><div class="row"><button type="submit" class="btn accent" id="nSave">Add</button><button type="button" class="btn ghost" data-close>Cancel</button></div></form>`;
   const q = (s) => card.querySelector(s); const err = (t) => { q("#nErr").textContent = t || ""; };
   q("[data-close]").onclick = m.close; q("#nSize").value = "Small";
@@ -218,8 +218,8 @@ export async function addToCatalog(pre = {}, onDone = null) {
     <div class="srow"><label style="flex:2 1 220px">Piece<select id="acProd"><option value="">Pick a piece…</option>${prods.map((p) => `<option value="${esc(p.id)}" ${preProd && p.id === preProd.id ? "selected" : ""}>${esc(p.name)}${p.collections && p.collections.length ? ` · ${esc(collName(p.collections[0]))}` : ""}</option>`).join("")}<option value="__new">New piece…</option></select></label></div>
     <div class="srow" id="acNewRow" hidden><label style="flex:2 1 200px">Name<input id="acName" placeholder="e.g. Snowflake Spiral Climb"></label><label>Type<select id="acCat">${pick(cats, "Climb")}</select></label><label>Collection<select id="acColl"><option value="">(none)</option>${pick(colls.map((c) => c.name), "")}</select></label></div>
     <div class="srow"><label>Size<select id="acSize"></select><input id="acSizeOther" placeholder="Size name" hidden></label>
-      <label>Color<select id="acC1"><option value="">(none)</option>${pick(colors, pre.color_1 || "")}<option value="__other">Other…</option></select><input id="acC1Other" placeholder="Color name" hidden></label>
-      <label id="acC2wrap">Color 2<select id="acC2"><option value="">(none)</option>${pick(colors, pre.color_2 || "")}<option value="__other">Other…</option></select><input id="acC2Other" placeholder="Color name" hidden></label></div>
+      <label>Color<select id="acC1"><option value="">(none)</option>${pick(colors, pre.color_1 || "")}<option value="__other">+ Add Color</option></select><input id="acC1Other" placeholder="Color name" hidden></label>
+      <label id="acC2wrap">Color 2<select id="acC2"><option value="">(none)</option>${pick(colors, pre.color_2 || "")}<option value="__other">+ Add Color</option></select><input id="acC2Other" placeholder="Color name" hidden></label></div>
     <p class="err" id="acErr"></p><div class="row"><button type="submit" class="btn accent" id="acSave">Add</button><button type="button" class="btn ghost" data-close>Cancel</button></div></form>`;
   const q = (s) => card.querySelector(s); const err = (t) => { q("#acErr").textContent = t || ""; };
   const curProd = () => prods.find((p) => p.id === q("#acProd").value) || null;

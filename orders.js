@@ -617,6 +617,40 @@ export function indexCatalog(o) {
 }
 export async function loadCatalog(force = false) { if (cat.opts && !force && !cat.stale) return cat.opts; indexCatalog(await db.catalogOptions()); return cat.opts; }
 export const invalidateCatalog = () => { cat.stale = true; };
+/* "+ Add Color": the last choice of every color dropdown (Dec 10). One listener for every screen: it catches the choice before
+   the screen's own handler, asks for the name, adds the color to the catalog, then picks it in that dropdown as if a person had. */
+export const ADD_COLOR = "__addcolor";
+export const addColorOpt = `<option value="${ADD_COLOR}">+ Add Color</option>`;
+const SEL_WAS = new WeakMap();
+function askNewColor(onAdded) {
+  const m = modal(`<h3>Add color</h3><form class="addvar"><div class="srow"><label style="flex:1 1 220px">Name<input id="ncName" maxlength="40" autocomplete="off"></label></div><p class="err" id="ncErr"></p><div class="row"><button type="submit" class="btn accent" id="ncSave">Add</button><button type="button" class="btn ghost" data-nc-close>Cancel</button></div></form>`, { label: "Add color" });
+  const q = (s) => m.el.querySelector(s); const err = (t) => { q("#ncErr").textContent = t || ""; };
+  q("[data-nc-close]").onclick = m.close; q("#ncName").oninput = () => err(""); setTimeout(() => q("#ncName").focus(), 30);
+  q("form").onsubmit = async (e) => {
+    e.preventDefault(); e.stopPropagation(); const name = q("#ncName").value.replace(/\s+/g, " ").trim(); if (!name) return err("Give the color a name.");
+    const btn = q("#ncSave"); btn.disabled = true; btn.textContent = "Adding…";
+    const had = [...cat.colors.values()].find((x) => x.name.toLowerCase() === name.toLowerCase()) || null; let c = had; // a name already in the list is just picked
+    try { if (!c) { c = await db.addColor(name); await loadCatalog(true); } }
+    catch (x) { btn.disabled = false; btn.textContent = "Add"; return err(db.errText(x)); }
+    m.close(); if (!had && !c.existed) toast(`Added ${c.name}`); onAdded(c);
+  };
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => { const t = e.target; if (t && t.tagName === "SELECT") SEL_WAS.set(t, t.value); }, true);
+  document.addEventListener("change", (e) => {
+    const t = e.target; if (!t || t.tagName !== "SELECT") return;
+    if (t.value !== ADD_COLOR) { SEL_WAS.set(t, t.value); return; }
+    e.stopImmediatePropagation(); // the screen never reads the placeholder as a color
+    const was = SEL_WAS.has(t) && SEL_WAS.get(t) !== ADD_COLOR ? SEL_WAS.get(t) : (([...t.options].find((o) => o.defaultSelected) || {}).value ?? "");
+    t.value = was; if (t.value !== was) t.selectedIndex = 0;
+    askNewColor((c) => {
+      if (!t.isConnected) return; // the screen was redrawn meanwhile: the color is in every list now
+      if (![...t.options].some((o) => o.value === c.id)) { const o = document.createElement("option"); o.value = c.id; o.textContent = c.name; const add = [...t.options].find((x) => x.value === ADD_COLOR); t.insertBefore(o, add && add.parentNode === t ? add : null); }
+      t.value = c.id; SEL_WAS.set(t, c.id); t.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }, true);
+}
+
 const colorName = (id) => (id && cat.colors.get(id) ? cat.colors.get(id).name : id || "");
 const sizeName = (p, code) => { const s = p && (p.size_codes || []).find((x) => x.code === code); return s ? s.name : code ? code[0].toUpperCase() + code.slice(1) : ""; };
 const schemeFor = (c1, c2) => { if (!c1) return "standard"; for (const s of cat.schemes.values()) { if ((s.color_1 === c1 && (s.color_2 || null) === (c2 || null)) || (c2 && s.color_1 === c2 && s.color_2 === c1)) return s.id; } return [c1, c2].filter(Boolean).join("-"); };
@@ -778,7 +812,7 @@ function lineRowHtml(l, i) {
     const sizeSel = sizes.length > 1 ? `<select data-l="${i}" data-lf="size_code" aria-label="Size">${l.size_code ? "" : `<option value="" selected>—</option>`}${sizes.map((s) => `<option value="${esc(s.code)}" ${s.code === l.size_code ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>` : `<span class="na">One size</span>`;
     const opt = (ids, cur) => `<option value="">—</option>${ids.map((id) => `<option value="${esc(id)}" ${id === cur ? "selected" : ""}>${esc(colorName(id))}</option>`).join("")}`;
     const others = (ids, cur) => { const rest = [...cat.colors.values()].filter((c) => !ids.includes(c.id)); return rest.length ? `<optgroup label="Other colors">${rest.map((c) => `<option value="${esc(c.id)}" ${c.id === cur ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</optgroup>` : ""; };
-    const colorSel = !pc.any ? `<span class="na">One color</span>` : `<div class="colorpair"><select data-l="${i}" data-lf="c1" aria-label="Color 1">${opt(pc.s1, l.c1)}${others(pc.s1, l.c1)}</select>${pc.two ? `<select data-l="${i}" data-lf="c2" aria-label="Color 2">${opt(pc.s2, l.c2)}${others(pc.s2, l.c2)}</select>` : ""}</div>`;
+    const colorSel = !pc.any ? `<span class="na">One color</span>` : `<div class="colorpair"><select data-l="${i}" data-lf="c1" aria-label="Color 1">${opt(pc.s1, l.c1)}${others(pc.s1, l.c1)}${addColorOpt}</select>${pc.two ? `<select data-l="${i}" data-lf="c2" aria-label="Color 2">${opt(pc.s2, l.c2)}${others(pc.s2, l.c2)}${addColorOpt}</select>` : ""}</div>`;
     const word = pickWord(st); const ok = st.status === "variant" || st.status === "creatable";
     const says = l.said ? textCheck(l.said, l, p) : ""; const fit = fitSays(F.form, l);
     const small = [says ? `“${esc(l.said)}”` : "", p && p.collections && p.collections.length ? esc((cat.colls.get(p.collections[0]) || {}).name || "") : "", esc(stockOf(st)), l.option_code && l.option_code !== "standard" ? esc(l.option_code) : "", l.src ? esc({ collection: "from collection", addon: "add-on", repeat: "from a past order", paste: "pasted" }[l.src] || "") : ""].filter(Boolean).join(" · ");

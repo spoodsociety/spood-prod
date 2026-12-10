@@ -102,6 +102,8 @@ export const completeOrder = (p, moves) => rpc("complete_order", { p: { op_id: o
 export const undoOrderDone = (p) => rpc("undo_order_done", { p: { op_id: opId("undo"), ...p }, p_by: by() });
 export const setLineState = (lines) => rpc("set_line_state", { p: { op_id: opId("line"), lines }, p_by: by() });
 // add_variant: {product, collection?, size?, color_1?, color_2?, inventory_name?, new?: ["size","color:<name>"]}; the server makes the id and hands it back as notion_id
+// add_color: a new color for the catalog ("+ Add Color" in the color dropdowns); hands back {id, name, existed}
+export const addColor = (name) => rpc("add_color", { p_name: name, p_by: by() });
 export async function addVariant(p) { const r = await rpc("add_variant", { p }); return Array.isArray(r) ? r[0] : r; }
 export const applyMoves = (moves) => rpc("apply_moves", { p_moves: moves.map((m) => ({ op_id: opId("mv"), ...m })), p_by: by(), p_source: "hq" });
 // backup_data: every hq table as one JSON document (logged as backup_downloaded); the Inventory Backup button saves it as a file

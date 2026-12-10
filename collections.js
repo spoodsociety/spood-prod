@@ -1,7 +1,7 @@
 // Collections: build a new collection or edit one (name, its pieces and their pinned colorways,
 // enclosure-only pieces, choices like Door/Floor). The database checks and saves it in one go (hq.save_collection).
 import * as db from "./supabase.js";
-import { esc, sizeOptions, modal, toast, confirmBox, cat, loadCatalog, invalidateCatalog, reloadInventory } from "./orders.js";
+import { esc, sizeOptions, modal, toast, confirmBox, cat, loadCatalog, invalidateCatalog, reloadInventory, addColorOpt } from "./orders.js";
 
 let M = null, card = null, list = [], cur = null, orig = "", busy = false, seq = 0;
 const CAT_ORDER = ["Enclosure", "Hide", "Ledge", "Climb", "Floor Insert", "Insert", "Figure", "Add-on", "Supply", "Part", "Kit", "Set"];
@@ -55,7 +55,7 @@ function colorSelect(r, p, slot) {
   const opt = (c) => `<option value="${esc(c.id)}" ${c.id === val ? "selected" : ""}>${esc(c.name)}</option>`;
   const made = all.filter((c) => mine.has(c.id)), other = all.filter((c) => !mine.has(c.id));
   const first = slot === 1 ? (r.scheme === "standard" && !r.touched ? `<option value="__std" selected>Standard</option>` : "") + `<option value="" ${!val && !(r.scheme === "standard" && !r.touched) ? "selected" : ""}>Any color</option>` : `<option value="">None</option>`;
-  return `<select data-f="c${slot}" aria-label="Color ${slot}">${first}${made.length ? `<optgroup label="Made in">${made.map(opt).join("")}</optgroup><optgroup label="Other colors">${other.map(opt).join("")}</optgroup>` : all.map(opt).join("")}</select>`;
+  return `<select data-f="c${slot}" aria-label="Color ${slot}">${first}${made.length ? `<optgroup label="Made in">${made.map(opt).join("")}</optgroup><optgroup label="Other colors">${other.map(opt).join("")}</optgroup>` : all.map(opt).join("")}${addColorOpt}</select>`;
 }
 function pieceRow(r, i) {
   const p = prod(r.product_id);
@@ -127,7 +127,7 @@ function newPiece(row) {
   const m = modal(`<h3>New piece</h3><form class="addvar">
     <div class="srow"><label style="flex:2 1 220px">Name<input id="npName" placeholder="e.g. Mushroom Ledge" autocomplete="off"></label><label>Type<select id="npCat">${cats.map((c) => `<option ${c === "Ledge" ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>
     <div class="srow"><label>Size<select id="npSize">${sizeOptions([], "Small", true).replace(/<option value="__other">.*$/, "")}</select></label>
-      <label>Color<select id="npC1"><option value="">(none)</option>${copt}</select></label><label id="npC2w" hidden>Color 2<select id="npC2"><option value="">(none)</option>${copt}</select></label>
+      <label>Color<select id="npC1"><option value="">(none)</option>${copt}${addColorOpt}</select></label><label id="npC2w" hidden>Color 2<select id="npC2"><option value="">(none)</option>${copt}${addColorOpt}</select></label>
       <label>On the shelf<input id="npCount" type="number" min="0" max="999" value="0" inputmode="numeric"></label></div>
     <p class="err" id="npErr" hidden></p><div class="row"><button type="button" class="btn ghost" data-np-close>Cancel</button><button type="submit" class="btn accent" id="npSave">Add piece</button></div></form>`, { label: "New piece" });
   const g = (s) => m.el.querySelector(s); const err = (t) => { g("#npErr").textContent = t || ""; g("#npErr").hidden = !t; };

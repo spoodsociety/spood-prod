@@ -2,7 +2,7 @@
 // its sizes (with filament and print time), the colors it is offered in, and every variation (inventory name, size, color, note,
 // remove / bring back, and the order wording learned for it). The database checks and saves it in one go (hq.save_item).
 import * as db from "./supabase.js";
-import { esc, modal, toast, confirmBox, cat, loadCatalog, invalidateCatalog, reloadInventory, SIZE_OPTIONS } from "./orders.js";
+import { esc, modal, toast, confirmBox, cat, loadCatalog, invalidateCatalog, reloadInventory, SIZE_OPTIONS, addColorOpt } from "./orders.js";
 
 let M = null, card = null, cur = null, orig = "", busy = false, viaList = false, listQ = "", seq = 0, focusVar = null;
 const OPEN = new Set(); // which fold-outs are open, kept across re-draws
@@ -71,7 +71,7 @@ async function openEditor(id) {
 const snap = () => JSON.stringify(cur && payload());
 const dirty = () => !!cur && snap() !== orig;
 
-const colorOpts = (val, none) => `<option value="">${none}</option>` + allColors().map((c) => `<option value="${esc(c.id)}" ${c.id === val ? "selected" : ""}>${esc(c.name)}</option>`).join("") + (val && !cat.colors.get(val) ? `<option value="${esc(val)}" selected>${esc(val)}</option>` : "");
+const colorOpts = (val, none) => `<option value="">${none}</option>` + allColors().map((c) => `<option value="${esc(c.id)}" ${c.id === val ? "selected" : ""}>${esc(c.name)}</option>`).join("") + (val && !cat.colors.get(val) ? `<option value="${esc(val)}" selected>${esc(val)}</option>` : "") + addColorOpt;
 const chip = (text, attr) => `<span class="ie-chip">${esc(text)}<button type="button" ${attr} aria-label="Remove ${esc(text)}">×</button></span>`;
 function aliasChips() {
   const old = cur.keepOld && key(cur.name) !== key(cur.name0) && clean(cur.name) && !cur.aliases.some((a) => a.toLowerCase() === cur.name0.toLowerCase());
@@ -90,7 +90,7 @@ function sizeRow(s) {
 }
 function offered(slot) {
   const ids = cur.colors[slot]; const rest = allColors().filter((c) => !ids.includes(c.id));
-  return `<div class="ie-chips">${ids.map((id) => chip(colorName(id), `data-delcolor="${slot}:${esc(id)}"`)).join("")}<select data-addcolor="${slot}" aria-label="Add a color"><option value="">Add a color…</option>${rest.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></div>`;
+  return `<div class="ie-chips">${ids.map((id) => chip(colorName(id), `data-delcolor="${slot}:${esc(id)}"`)).join("")}<select data-addcolor="${slot}" aria-label="Add a color"><option value="">Add a color…</option>${rest.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}${addColorOpt}</select></div>`;
 }
 function varRow(v, two, opts) {
   const sizes = cur.sizes.filter((s) => !s.archived || sizeRef(s) === v.size);
