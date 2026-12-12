@@ -2,7 +2,7 @@ import asyncio
 from flows import *
 R = Report()
 async def main():
-    rig = await Rig().start(); p = await rig.page("Kristen")
+    rig = await Rig().start(); print("freed for the test:", free_up(BOWL), free_up(ROCK)); p = await rig.page("Kristen")
     b0, r0, m0 = stock(BOWL), stock(ROCK), stock(MUSH)
     oid = await new_order(p, "ZZ Test Two"); U = {l["item"]: l["uid"] for l in lines(oid)}
     # pack two from the shelf, mark the printed one Done and pack it

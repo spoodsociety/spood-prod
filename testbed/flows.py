@@ -4,6 +4,11 @@ BOWL, ROCK, MUSH = "Bowl Feeder (Small, Taro Purple)", "Cosmic Space Rock (Small
 def inv(name):
     r = q("select in_stock, owed from hq.inventory_rows() where item = %s", (name,)); return (r[0]["in_stock"], r[0]["owed"]) if r else None
 def stock(name): return inv(name)[0]
+def free_up(item, n=2):
+    # the copy of live changes every day: real open orders can hold every shelf piece of a test item. Call before the first page opens.
+    i, o = inv(item); short = n - (i - o)
+    if short > 0: q("select hq.record_move(%s, (select sku from hq.variants where inventory_name = %s), 'adjust', %s, 'testbed', 'test bed: free pieces for made-up orders', 'testbed', 'hq')", ("testbed-free-" + item, item, short))
+    return max(short, 0)
 def lines(oid): return q("select l.uid::text uid, l.line_no, l.text, l.qty, v.inventory_name item, l.match, l.print_state ps, l.print_src src, l.packed, l.packed_from pf, l.shelf_taken st from hq.order_lines l left join hq.variants v on v.id = l.variant_id where l.order_id = %s order by l.line_no", (oid,))
 def line(oid, item): return [x for x in lines(oid) if x["item"] == item][0]
 def order(cust): 

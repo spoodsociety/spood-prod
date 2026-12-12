@@ -914,7 +914,7 @@ function formDraw(f, host) {
     <div class="lines">${f.lines.map(lineRowHtml).join("") || `<div class="empty">No items yet. Pick a collection, an enclosure, an add-on, or search below.</div>`}</div>
     <div class="ta"><label class="f">Add an item<input id="addItem" autocomplete="off" placeholder="Type a name, e.g. web climb"></label><div class="ta-list" hidden></div></div>
     <details class="more" ${F.review ? "open" : ""}><summary>Paste a list instead</summary>${pasteHtml()}</details>
-    <div class="savebar"><div class="errors">${F.errors.map((e) => `<span>${esc(e)}</span>`).join("") || `<span class="sub" style="color:var(--muted);font-weight:500">${f.id ? "Lines keep their printing and packed checks unless the item changes." : "Shelf stock is handed out by ship date; the rest shows as needs printing."}</span>`}</div>
+    <div class="savebar"><div class="errors">${F.errors.map((e) => `<span>${esc(e)}</span>`).join("") || `<span class="sub" style="color:var(--muted);font-weight:500">${f.id ? "Lines keep their printing and packed checks." : "Shelf stock is handed out by ship date; the rest shows as needs printing."}</span>`}</div>
       ${f.id ? `<button type="button" class="btn ghost" data-act="delete" ${F.busy ? "disabled" : ""}>Delete order</button>` : ""}<button type="button" class="btn ghost" data-act="cancel">Cancel</button><button type="button" class="btn accent" data-act="save" ${F.busy ? "disabled" : ""}>${F.busy ? "Saving…" : f.id ? "Save changes" : "Save order"}</button></div>
   </div>`;
   wireForm(host, custs);

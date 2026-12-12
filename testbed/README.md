@@ -33,6 +33,8 @@ Nothing here connects to Supabase while a test runs, and nothing can touch live.
 The pulled data holds customer names. **Keep `ddl_raw.json`, `data_*.json` and every `out_*.txt` out of this repo.**
 The suites use made-up customers that start with "ZZ".
 
+The copy of live changes every day, and the made-up orders share its shelf with the real ones. A check must not lean on what live happened to hold when it was written: free pieces for a test item with `free_up` in `flows.py` before the first page opens, and count pieces in bins from what is already there (Dec 12: `a2`, `k1`, `m1` and `h1` failed for that reason alone).
+
 The off-site backup file would be a better source than the three queries, but a session cannot download a workflow artifact (the storage host is blocked).
 
 ## To try a database change
@@ -61,6 +63,7 @@ Apply the migration file to `spood_base` with `psql -f`, run the suites, then ap
 | `m1` | Small Magnetic: a background insert on a magnetic order is saved in that size and a hide stays Small; latch-size shelf pieces are not offered to it; the two sizes are counted apart; the wrong piece is flagged, never changed, and fixed by picking the size |
 | `p1` | Door in the variation name: a piece for a magnetic enclosure reads "Magnetic, Small" and its twin "Latch, Small" on Bin View, Inventory and the Print Plan; typed words still find the right piece; the stored size and every count are unchanged; giving or taking away a door size renames the item's other sizes. `SHOTS=<path prefix>` saves three screenshots |
 | `q1` | Pieces follow the enclosure: opening an order sizes a saved floor, wrap or background for the order's enclosure and says so; a packed line, a Done line and a size picked by hand in the form are left alone and flagged; a latch-size piece that was queued comes off the queue, one that was printing stays on the printer as a stock print and goes to the latch shelf count; the real flagged orders. Needs `migrations/20261205_item_change_releases_print.sql` on the local copy |
+| `r1` | An item change keeps the marks: a color changed on a Done line (from a form opened before the Done), a packed line (shelf pieces follow the item, back and forth), a Needs printing line and a finalized print all keep their mark and are flagged "Was …"; the flag goes when someone sets the line again or the item is changed back; a line with no mark is just changed; a print still on a printer is let go (Dec 5); a shipped order corrected afterwards moves no stock. Needs `migrations/20261212_item_change_keeps_marks.sql` on the local copy |
 | `n1` | Done is stock: Done adds to an item's stock number, packing takes it out, and a Done piece that leaves a bin any other way (set back, line removed, order deleted) goes to the shelf; a slip, a Take and a plan Undo move nothing. Needs `migrations/20261204_done_is_stock.sql` on the local copy |
 
 ## What it does not cover

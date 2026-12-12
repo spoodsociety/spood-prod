@@ -17,16 +17,19 @@ async def main():
     R.check("K2 Inventory counts that piece as stock (1), marked as in a bin, and the shelf count is unchanged", shown.startswith("1 in bins") and shown.endswith("number 1") and stock(MUSH) == 0, shown)
     await go_tab(K, "bins"); c = await new_order(K, "ZZ Bin Sooner", (("Mushroom Hide", None, "Cherry"),), days=0); uc = lines(c)[0]["uid"]
     R.check("K2 a sooner order for the same item arrives: the piece stays with the order it was printed for", S(a)[:2] == ("printed", "plan") and S(c)[0] == "" and "s-print" in (await line_class(K, uc) or ""), (S(a), S(c), await line_class(K, uc)))
-    await set_count(K, MUSH, 1); await go_tab(K, "bins"); await press(K, "#refreshBtn"); await settle(K)
+    await set_count(K, MUSH, 2); await go_tab(K, "bins")   # the count box takes shelf plus pieces in bins since Dec 9: 1 on the shelf + 1 in a bin; await press(K, "#refreshBtn"); await settle(K)
     R.check("K2 a shelf piece is counted in: it goes to the sooner order, and the bin piece is still Done where it was", S(a)[:2] == ("printed", "plan") and "s-shelf" in (await line_class(K, uc) or ""), (S(a), await line_class(K, uc)))
     shown = await bins_shown(K, MUSH); R.check("K2 Inventory now reads 2 in stock, 1 of them in a bin", shown.startswith("1 in bins") and shown.endswith("number 2"), shown)
     await go_tab(K, "bins"); await tick(K, ua); R.check("K2 packed: it leaves the bin, the shelf count does not move", S(a)[2:] == (True, "print", 0) and stock(MUSH) == 1, (S(a), stock(MUSH)))
     shown = await bins_shown(K, MUSH); R.check("K2 Inventory shows nothing in bins for it after packing", shown.startswith("none"), shown)
     # K3 Done by hand in Bin View counts the same way
+    # (the copy of live can hold shelf pieces and real Done pieces of this item: empty its shelf first, and count from what is already in bins)
+    nb = lambda shown: 0 if shown.startswith("none") else int(shown.split(" ")[0])
+    before = await bins_shown(K, SNOW); await set_count(K, SNOW, nb(before)); R.check("K3 set-up: the item's shelf is empty", stock(SNOW) == 0, (before, stock(SNOW)))
     await go_tab(K, "bins"); d = await new_order(K, "ZZ By Hand", (("Snow Window Ledge", None, None),), days=4); ud = lines(d)[0]["uid"]
     if lines(d)[0]["item"] == SNOW:
-        await menu(K, ud, '[data-ls="printed"]'); shown = await bins_shown(K, SNOW); R.check("K3 marked Done by hand: Inventory shows 1 in bins", shown.startswith("1 in bins"), shown)
-        await go_tab(K, "bins"); await menu(K, ud, '[data-ls="print"]'); shown = await bins_shown(K, SNOW); R.check("K3 set back to Needs printing by a person: no longer shown in a bin", shown.startswith("none"), shown)
+        await menu(K, ud, '[data-ls="printed"]'); shown = await bins_shown(K, SNOW); R.check("K3 marked Done by hand: Inventory shows one more in bins", nb(shown) == nb(before) + 1 and lines(d)[0]["ps"] == "printed", (before, shown, lines(d)[0]["ps"]))
+        await go_tab(K, "bins"); await menu(K, ud, '[data-ls="print"]'); shown = await bins_shown(K, SNOW); R.check("K3 set back to Needs printing by a person: no longer shown in a bin", nb(shown) == nb(before) and lines(d)[0]["ps"] in ("print", "nostock"), (before, shown, lines(d)[0]["ps"]))
     else: print("K3 skipped: item not matched", lines(d)[0])
     # K1 a stock print never makes a waiting order read Done
     await go_tab(K, "bins"); e = await new_order(K, "ZZ Waits", (("Alien Figure", None, "GITD Green"),), days=5); ue = lines(e)[0]["uid"]; g = inv_id(ALIEN)

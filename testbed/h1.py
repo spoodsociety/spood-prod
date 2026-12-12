@@ -25,7 +25,7 @@ async def main():
             byline = {}
             for ln, k, was, now in diff: byline.setdefault(ln, []).append((k, was, now))
             def fill(ch):
-                ks = {k for k, _, _ in ch}; bowl = ks <= {"text", "variant_id", "match"} and any(k == "text" and str(w).startswith("Bowl Feeder") and str(n).startswith("Bowl Feeder") for k, w, n in ch)
+                ks = {k for k, _, _ in ch}; bowl = ks <= {"text", "variant_id", "match"} and any(k == "text" and str(w).endswith(")") and str(n).startswith(str(w)[:-1] + ", ") for k, w, n in ch)  # a color filled by rule: Bowl Feeder (Nov 25), Branch Climb (Dec 9)
                 dims = ks <= {"size_1", "size_2", "size_3"} and all(w is None for _, w, _ in ch)
                 fit = ks <= {"text", "variant_id", "match", "print_state", "print_src", "conflict"} and any(k == "text" and "(Latch, Small" in str(w) and "(Magnetic, Small" in str(n) for k, w, n in ch)  # a piece sized for the order's magnetic enclosure (Dec 5)
                 return bowl or dims or fit
@@ -33,7 +33,7 @@ async def main():
             else: changed.append((oid[:6], len(before), len(after), diff[:4]))
     R.check(f"H1 all {len(ids)} open orders opened in the form", not bad, bad)
     R.check(f"H1 a harmless header change saved on every open order", not blocked, blocked)
-    R.check("H1 no line of any order changed, apart from a Bowl Feeder color, a custom size or the enclosure's size the form fills in by rule", not changed, changed); print("orders where the form filled something by rule:", filled)
+    R.check("H1 no line of any order changed, apart from a color the form fills by rule, a custom size or the enclosure's size the form fills in by rule", not changed, changed); print("orders where the form filled something by rule:", filled)
     st1 = snap_stock(); R.check("H1 no shelf count moved", st1 == st0, [(k, st0[k], st1.get(k)) for k in st0 if st0[k] != st1.get(k)][:6])
     R.check("H1 the print plan is exactly as it was", snap_plan() == pl0)
     print("blocked detail:", json.dumps(blocked)[:900]); print("changed detail:", json.dumps(changed, default=str)[:1500])
