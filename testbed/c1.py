@@ -6,14 +6,12 @@ async def main():
     m0 = stock(MUSH); oid = await new_order(p, "ZZ Test Plan"); U = {l["item"]: l["uid"] for l in lines(oid)}; u = U[MUSH]
     await p.click('nav.tabs button[data-tab="print"]'); await asyncio.sleep(0.8); await view(p, "needs")
     pr = free_printer(); print("free printer:", pr)
-    sel = p.locator(f'#pqHost select[data-act="pick"][data-piece="{u}"]'); R.check("C1 the new order's mushroom is listed under Needs printing", await sel.count() == 1)
-    await sel.evaluate("e => e.scrollIntoView({block:'center'})"); await sel.select_option(pr); await asyncio.sleep(0.4)
-    await press(p, "#commitBtn"); await asyncio.sleep(0.5)
-    await settle(p); await asyncio.sleep(0.5)
+    R.check("C1 the new order's mushroom is listed under Needs printing with an add button", await p.locator(f'#pqHost #orders .pq-add:not(.all)[data-act="add"][data-ids="{u}"]').count() == 1)
+    await assign(p, u, pr)
     lane, b = batch_of(u); l = line(oid, MUSH)
-    R.check("C1 commit: the piece is in a queued batch on that printer in the database", b and lane == pr and b["state"] == "queued", (lane, b and b["state"]))
-    print("line after commit:", (l["ps"], l["src"]))
-    R.check("C1 commit: a queued piece leaves the line as it was until the printer starts", (l["ps"], l["src"]) == ("", None), (l["ps"], l["src"]))
+    R.check("C1 add: the piece is in a queued batch on that printer in the database", b and lane == pr and b["state"] == "queued", (lane, b and b["state"]))
+    print("line after the add:", (l["ps"], l["src"]))
+    R.check("C1 add: a queued piece leaves the line as it was until the printer starts", (l["ps"], l["src"]) == ("", None), (l["ps"], l["src"]))
     if not b: R.done("C"); await rig.stop(); return
     bid = b["id"]; await view(p, "queues")
     for act, want, lw in [("startBatch", "printing", ("printing", "plan")), ("finishPrinting", "review", None), ("finalize", "done", ("printed", "plan"))]:

@@ -47,7 +47,8 @@ Apply the migration file to `spood_base` with `psql -f`, run the suites, then ap
 |---|---|
 | `a1` | Enter an order; tick and untick a shelf piece; every line-menu state; states after a refresh and a full reload |
 | `a2` | Pack, Mark Done, Undo, Done locked while a line is unpacked, Duplicate, Delete (packed shelf piece goes back) |
-| `c1` | Print Plan: assign, commit, start, finish, finalize; the line follows; pack from a print |
+| `c1` | Print Plan: add a piece to a printer's plate, start, finish, finalize; the line follows; pack from a print |
+| `s1` | Print Plan dock (Dec 12): no printer picked; pick a printer and add; the button stays put and a double tap is one tap; a tap on the tick takes the piece off; three adds with no wait; the plate's counts (plus, typed, minus, cross); the item search (orders first, then stock on the Inventory row); Undo; Printing; two people at once with a stale save replayed; History; add to a printing batch; finish and finalize |
 | `d1` | Form saves on an order that has marks (header, add, quantity, remove); Kelly saving a form or a status from an out-of-date screen |
 | `d2` | Same box ticked by two people; two ticks at the same moment; six ticks on a slow connection; double tap; no connection; a refusal |
 | `e1` | Stock print raises the shelf, Undo; a Done and packed line against Start, Finish, Finalize from someone else's out-of-date plan |

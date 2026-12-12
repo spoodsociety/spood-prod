@@ -39,7 +39,7 @@ async def main():
     R.check("P4 Inventory: Large and an item with no door size read as before", (tg or "").startswith("Large") and "Latch" not in (th or "") and "Small" in (th or ""), (tg, th))
     # Print Plan
     await go_tab(K, "print"); await view(K, "needs"); await asyncio.sleep(0.5)
-    row = lambda u: K.evaluate("u => { const s = document.querySelector(`#pqHost select[data-act=\"pick\"][data-piece=\"${u}\"]`); const c = s && (s.closest('.gpc') || s.parentElement); const g = s && (s.closest('[data-group]') || s.closest('.grow') || s.closest('.gcard') || c.parentElement.parentElement); return s ? (c.textContent + ' || ' + g.textContent).replace(/\\s+/g, ' ') : null; }", u)
+    row = lambda u: K.evaluate("u => { const s = document.querySelector(`#pqHost .pq-add:not(.all)[data-ids=\"${u}\"]`); const c = s && (s.closest('.gpc') || s.parentElement); const g = s && (s.closest('[data-group]') || s.closest('.grow') || s.closest('.gcard') || c.parentElement.parentElement); return s ? (c.textContent + ' || ' + g.textContent).replace(/\\s+/g, ' ') : null; }", u)
     pm, pl = await row(um), await row(ul)
     R.check("P5 Print Plan: the magnetic piece reads Magnetic, Small", "Magnetic, Small" in (pm or "") and "Small Magnetic" not in (pm or "").split("||")[0], (pm or "")[:300])
     R.check("P5 Print Plan: the latch piece reads Latch, Small", "Latch, Small" in (pl or ""), (pl or "")[:300])

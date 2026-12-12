@@ -39,7 +39,7 @@ async def main():
     await asyncio.sleep(22); await settle(K); await settle(L); l = line(oid, MUSH); got = (l["ps"], l["packed"], l["pf"], l["st"])
     R.check("E2 after both screens refresh on their own: still Done and packed, on Kristen's screen too", got == want and "s-packed" in (await line_class(K, u) or ""), (got, await line_class(K, u)))
     R.check("E2 the mushroom's shelf count did not change", stock(MUSH) == m0, (m0, stock(MUSH)))
-    await view(L, "needs"); R.check("E2 it is not listed under Needs printing", await L.locator(f'#pqHost select[data-act="pick"][data-piece="{u}"]').count() == 0)
+    await view(L, "needs"); R.check("E2 it is not listed under Needs printing", await L.locator(f'#pqHost #orders .pq-add[data-ids="{u}"]').count() == 0)
     R.check("no shelf count below zero", not ledger_ok(), ledger_ok())
     print("errors K:", K.log["errors"][:3], K.log["console"][:3], "L:", L.log["errors"][:3], L.log["console"][:3]); R.done("E"); await rig.stop()
 asyncio.run(main())

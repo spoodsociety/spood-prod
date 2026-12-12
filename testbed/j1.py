@@ -17,7 +17,7 @@ async def main():
     await go_tab(K, "print"); await view(K, "queues")
     for act in ("finishPrinting", "finalize"): await batch_act(K, act, ba["id"])
     R.check("J1 when that print is finished and finalized, the taker's line is Done", S(b)[:2] == ("printed", "plan"), S(b))
-    await view(K, "needs"); R.check("J1 the giver's line is back to Needs printing and is listed there again", S(a)[:2] == ("print", "bin") and await K.locator(f'#pqHost select[data-act="pick"][data-piece="{ua}"]').count() == 1, S(a))
+    await view(K, "needs"); R.check("J1 the giver's line is back to Needs printing and is listed there again", S(a)[:2] == ("print", "bin") and await K.locator(f'#pqHost #orders .pq-add:not(.all)[data-act="add"][data-ids="{ua}"]').count() == 1, S(a))
     # J2 the same when the print is finished and waiting for review
     await go_tab(K, "bins"); c = await new_order(K, "ZZ Give Two", ONE_M, days=6); d = await new_order(K, "ZZ Take Two", ONE_M, days=1); uc, ud = lines(c)[0]["uid"], lines(d)[0]["uid"]
     await go_tab(K, "print"); await assign(K, uc, free_printer()); _, bc = batch_of(uc); await view(K, "queues"); await batch_act(K, "startBatch", bc["id"]); await batch_act(K, "finishPrinting", bc["id"]); print("giver two:", S(c), batch_of(uc)[1]["state"])

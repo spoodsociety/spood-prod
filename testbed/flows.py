@@ -59,10 +59,19 @@ def batch_by_id(bid):
         for b in bs:
             if b["id"] == bid: return lane, b
     return None, None
+async def pick_printer(p, printer):
+    # the dock: pick a printer (a second tap would let go, so only when it is not picked already)
+    if await p.locator(f'#dock .dp[data-printer="{printer}"][aria-pressed="true"]').count() == 0: await press(p, f'#dock .dp[data-printer="{printer}"]'); await asyncio.sleep(0.25)
+async def saved(p):
+    # a plan change is saved a quarter of a second after the press
+    await asyncio.sleep(0.5); await settle(p); await asyncio.sleep(0.3)
 async def assign(p, uid, printer):
-    await view(p, "needs"); sel = p.locator(f'#pqHost select[data-act="pick"][data-piece="{uid}"]')
-    if await sel.count() == 0: return False
-    await sel.evaluate("e => e.scrollIntoView({block:'center'})"); await sel.select_option(str(printer)); await asyncio.sleep(0.3); await press(p, "#commitBtn"); await settle(p); await asyncio.sleep(0.4); return True
+    # one piece onto a plate of its own on that printer, left queued; the printer is let go afterwards
+    await view(p, "needs"); sel = f'#pqHost #orders .pq-add:not(.all)[data-act="add"][data-ids="{uid}"]'
+    if await p.locator(sel).count() == 0: return False
+    await pick_printer(p, printer)
+    if await p.locator('#dock [data-act="newPlate"]').count(): await press(p, '#dock [data-act="newPlate"]'); await asyncio.sleep(0.2)
+    await press(p, sel); await saved(p); await press(p, f'#dock .dp[data-printer="{printer}"]'); await asyncio.sleep(0.2); return True
 async def go_tab(p, tab):
     await p.keyboard.press("Escape"); await asyncio.sleep(0.25)
     await p.click(f'nav.tabs button[data-tab="{tab}"]'); await asyncio.sleep(0.6)

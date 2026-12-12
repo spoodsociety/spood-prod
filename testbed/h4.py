@@ -8,13 +8,14 @@ async def main():
     rig = await Rig().start(); K = await rig.page("Kristen", tab="print"); L = await rig.page("Kelly"); st0 = snap_stock()
     bad, missing = await screen_vs_db(L); R.check("H4 before anything: every line on Bin View shows what the database holds", not bad, bad[:6]); print("   lines in the database not drawn on the board:", len(missing))
     await view(K, "needs")
-    pieces = await K.evaluate("[...document.querySelectorAll('#pqHost select[data-act=\"pick\"]')].filter(s => !/On the shelf/.test((s.closest('tr, li, .prow, .row, div') || s.parentElement).innerText)).map(s => s.dataset.piece)")
-    pieces = [x for x in pieces if "#" not in x][:10]; print("pieces to print:", len(pieces))
-    for i, pid in enumerate(pieces):
-        sel = K.locator(f'#pqHost select[data-act="pick"][data-piece="{pid}"]'); await sel.evaluate("e => e.scrollIntoView({block:'center'})"); await sel.select_option(str(2 + i % 5)); await asyncio.sleep(0.15)
-    await press(K, "#commitBtn"); await settle(K); await asyncio.sleep(0.6); print("   toast:", await toast(K))
+    pieces = await K.evaluate("[...document.querySelectorAll('#pqHost #orders .pq-add[data-act=add]:not(.shelf):not(.all)')].map(s => s.dataset.ids)")
+    pieces = [x for x in pieces if "#" not in x and "," not in x][:10]; print("pieces to print:", len(pieces))
+    for k in range(5):
+        await pick_printer(K, 2 + k)
+        for pid in pieces[k::5]: await press(K, f'#pqHost #orders .pq-add:not(.all)[data-act="add"][data-ids="{pid}"]'); await saved(K)
+    await press(K, '#dock .dp[aria-pressed="true"]'); await asyncio.sleep(0.3); print("   toast:", await toast(K))
     queued = [(lane, b) for lane, bs in plan()["lanes"].items() for b in bs if b["state"] == "queued"]; got = sorted(i["pieceId"] for _, b in queued for i in b["items"])
-    R.check("H4 ten pieces committed: all ten are in queued batches in the database, two per printer", got == sorted(pieces) and collections.Counter(l for l, _ in queued) == collections.Counter({str(k): 1 for k in range(2, 7)}), (len(got), [(l, b["id"], len(b["items"])) for l, b in queued]))
+    R.check("H4 ten pieces added: all ten are in queued batches in the database, two per printer", got == sorted(pieces) and collections.Counter(l for l, _ in queued) == collections.Counter({str(k): 1 for k in range(2, 7)}), (len(got), [(l, b["id"], len(b["items"])) for l, b in queued]))
     await view(K, "queues")
     for lane, b in queued:
         for act in ("startBatch", "finishPrinting", "finalize"): await batch_act(K, act, b["id"])

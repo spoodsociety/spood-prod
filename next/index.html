@@ -331,7 +331,7 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 /* ===== Print Plan ===== */
 #pqHost{display:flex;flex-direction:column;gap:14px}
 #pqHost .tag{display:inline-block;font:700 max(12px,.72rem) var(--body);color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:3px 10px}
-#pqHost .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+#pqHost .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 #pqHost .views{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;justify-content:flex-end}
 #pqHost .views button{border:0;background:var(--surface);border-radius:999px;min-height:40px;padding:0 16px;font:700 .9rem var(--body);display:inline-flex;gap:8px;align-items:center;color:var(--fg);cursor:pointer;box-shadow:var(--bub-sm)}
 #pqHost .views button[aria-pressed="true"]{background:var(--plum);color:var(--ink-on)}
@@ -366,8 +366,7 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #pqHost .item{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
 #pqHost .item .nm{font-weight:600}
 #pqHost .item .meta{color:var(--muted);font-size:.78rem;grid-column:1;display:flex;flex-direction:column;gap:2px}
-#pqHost .item select{grid-column:2;grid-row:1/span 2;padding:5px 10px;border-radius:999px;font-size:.85rem;max-width:150px}
-#pqHost select.set{border-color:var(--pc);box-shadow:inset 4px 0 0 var(--pc)}
+#pqHost .item .pq-add{grid-column:2;grid-row:1/span 2}
 #pqHost .item.onshelf .nm,#pqHost .item.onshelf .meta{color:var(--muted)}
 #pqHost .item.printing .nm{color:var(--st-run)}
 #pqHost .runtag{font-size:.78rem;color:var(--st-run);font-weight:600;grid-column:1/-1}
@@ -387,7 +386,7 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #pqHost .pqline{grid-template-columns:20px minmax(0,1fr) auto;padding:4px 0}
 #pqHost .pqline+.pqline{border-top:1px dashed var(--line)}
 #pqHost .pqline>.bvst{display:block;cursor:default;font-style:normal}
-#pqHost .pqline>select{grid-column:3;grid-row:1;align-self:start;padding:3px 8px;border-radius:999px;font-size:.8rem;max-width:150px}
+#pqHost .pqline>.pq-add{grid-column:3;grid-row:1;align-self:start;min-height:34px}
 #pqHost .pqline>.bvsub{grid-column:2/-1}
 #pqHost .pqline>.pqnotes{display:flex;flex-wrap:wrap;gap:0 8px}
 #pqHost .pqline.s-printing>.bvst{display:grid}
@@ -398,12 +397,46 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #pqHost .pqline.s-shelf .ntext{color:var(--muted)}
 #pqHost .pqline.s-queued .pqtag{color:var(--pc);font-weight:600}
 #pqHost .pqline.s-printing .pqtag{color:var(--st-run);font-weight:600}
-#pqHost .commit{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--surface);border-radius:24px;padding:10px 12px 10px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:var(--bub),0 18px 36px var(--drop)}
-@media (max-width:620px){#pqHost .commit label{flex:1 1 240px;min-width:0}#pqHost .commit select{flex:1 1 0;width:0;min-width:0}}
-#pqHost .pcounts{display:flex;flex-wrap:wrap;gap:6px}
-#pqHost .pc{font:700 .82rem var(--body);padding:3px 10px;border-radius:999px;border:1.5px solid var(--pc);color:var(--pc)}
+#pqHost .pqstats{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;font-size:.88rem;color:var(--muted)}
+#pqHost .pqstats b{font:800 1.1rem var(--display);color:var(--fg);font-variant-numeric:tabular-nums}
+#pqHost .pqstats .warn,#pqHost .pqstats .warn b{color:var(--warn)}
+#pqHost .pnotes{display:flex;flex-wrap:wrap;gap:0 10px}
+#pqHost .ohead>.pq-add{align-self:center}
+#pqHost .pq-add{flex:none;min-width:58px;min-height:38px;padding:0 10px;border:1.5px solid var(--field-line);background:var(--field);color:var(--fg);border-radius:999px;font:800 .95rem var(--body);cursor:pointer;white-space:nowrap}
+#pqHost.armed .pq-add{border-color:var(--tc);color:var(--tc)}
+#pqHost .pq-add.shelf,#pqHost.armed .pq-add.shelf{border-color:transparent;background:none;color:var(--muted);opacity:.7}
+#pqHost .pq-add.on,#pqHost.armed .pq-add.on{background:color-mix(in srgb,var(--pc) 80%,#000);border-color:transparent;color:#fff;font-size:.8rem}
+#pqHost .gadd,#pqHost .cadd{display:flex;justify-content:flex-end}
+#pqHost .dock{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--surface);border-radius:24px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--bub),0 18px 36px var(--drop)}
+#pqHost.armed .dock{box-shadow:inset 0 4px 0 var(--tc),var(--bub),0 18px 36px var(--drop)}
+#pqHost .dock.flash .dprinters{animation:pqflash .9s}
+@keyframes pqflash{0%,60%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+#pqHost .dprinters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;border-radius:999px}
+#pqHost .dp{min-width:0;min-height:42px;padding:0 8px;border:1.5px solid var(--pc);background:transparent;color:var(--pc);border-radius:999px;font:700 .88rem var(--body);cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+#pqHost .dp i{font:600 max(12px,.72rem) var(--body);opacity:.85}
+#pqHost .dp[aria-pressed="true"]{background:color-mix(in srgb,var(--pc) 80%,#000);border-color:transparent;color:#fff}
+#pqHost .dhead{display:flex;gap:8px;align-items:center}
+#pqHost .dhead .pq-btn.accent{min-width:104px}
+#pqHost .dsum{flex:1;min-width:0;min-height:42px;border:0;background:var(--n-col);color:var(--fg);border-radius:999px;padding:0 14px;display:flex;gap:10px;align-items:center;font:600 .9rem var(--body);cursor:pointer;white-space:nowrap;overflow:hidden;text-align:left}
+#pqHost .dsum b{color:var(--tc)}
+#pqHost .dsum .dname{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#pqHost .dsum i{margin-left:auto;font-style:normal;color:var(--muted)}
+#pqHost .dsum.off{color:var(--muted);cursor:default}
+#pqHost .dbody{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;padding:2px}
+#pqHost .dr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px dashed var(--line);font-size:.9rem}
+#pqHost .dn{display:flex;flex-direction:column;min-width:0}
+#pqHost .dq{display:inline-flex;gap:4px;align-items:center}
+#pqHost .dq button{width:38px;height:38px;border-radius:999px;border:1px solid var(--field-line);background:var(--field);color:var(--fg);font:800 1rem var(--body);cursor:pointer}
+#pqHost .dq button:disabled{opacity:.35;cursor:not-allowed}
+#pqHost .dq button.dx{border-color:transparent;background:none;color:var(--muted)}
+#pqHost .dq input{width:3.4em;text-align:center;padding:6px 4px;border-radius:12px}
+#pqHost .df{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;min-height:42px;padding:4px 10px;border:0;border-bottom:1px dashed var(--line);background:none;color:inherit;font:inherit;font-size:.9rem;text-align:left;cursor:pointer}
+#pqHost .df:hover,#pqHost .df:last-child{background:var(--n-col);border-radius:12px}
+#pqHost #dFind{width:100%}
+@media (max-width:620px){#pqHost .dp .w,#pqHost .dp i{display:none}#pqHost .dp.run b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-left:5px;vertical-align:middle}#pqHost .dhead .pq-btn.mini{padding:0 10px;min-height:40px}#pqHost .dsum .dname,#pqHost .dsum b,#pqHost .dsum .w{display:none}#pqHost .dsum{padding:0 12px;gap:6px}#pqHost .dhead .pq-btn.accent{min-width:96px}}
+body:has(#tab-print:not([hidden])) .toast{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))}
 #pqHost .groups{display:flex;flex-direction:column;gap:6px}
-#pqHost .ghead,#pqHost .grp>summary{display:grid;grid-template-columns:minmax(160px,2fr) repeat(6,minmax(60px,.6fr)) minmax(90px,1fr) 70px 150px;gap:8px;align-items:center;padding:8px 10px}
+#pqHost .ghead,#pqHost .grp>summary{display:grid;grid-template-columns:minmax(160px,2fr) repeat(6,minmax(60px,.6fr)) minmax(90px,1fr) 70px 64px;gap:8px;align-items:center;padding:8px 10px}
 #pqHost .ghead{font:700 .76rem var(--body);color:var(--muted)}
 #pqHost .gsort{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 #pqHost .gsort i{font-style:normal;opacity:.5;margin-left:3px}#pqHost .gsort.on i{opacity:1}
@@ -429,7 +462,7 @@ label.allto{display:flex;flex-direction:row;gap:6px;align-items:center;font-size
 #pqHost .cr+.cr{border-top:1px dashed var(--line)}
 #pqHost .cn{min-width:0;overflow-wrap:anywhere}
 #pqHost .cd{font-size:.78rem;color:var(--muted);text-align:right}#pqHost .cd.late{color:var(--bad);font-weight:700}#pqHost .cd.due{color:var(--warn);font-weight:700}
-#pqHost .compact select{padding:3px 6px;border-radius:999px;font-size:.82rem;min-width:3.8em;min-height:30px}
+#pqHost .compact .pq-add{min-height:32px;min-width:56px;padding:0 6px;font-size:.84rem}
 @media (max-width:900px){#pqHost .ghead{display:none}#pqHost .grp>summary{grid-template-columns:1fr 1fr;row-gap:4px}}
 #pqHost .gapbanner{border:1px solid transparent;border-radius:20px;box-shadow:var(--bub-sm);padding:12px 16px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
 #pqHost .gapbanner.big{border-color:var(--bad)}
@@ -710,7 +743,7 @@ header.top #updated{display:none}
 #pqHost .lanehist{align-self:flex-start}
 #pqHost .orders>.nscroll{grid-column:1/-1;min-width:0}
 .tprow .np{flex:none}
-@media (pointer:coarse),(max-width:620px){#pqHost .pqline>select,#pqHost .pqcard .allto select{min-height:40px}}
+@media (pointer:coarse),(max-width:620px){#pqHost .pqline>.pq-add{min-height:40px}}
 @media (max-width:620px){.toast{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))}}
 @media (min-width:900px){
 #tab-bins>.card:not(#odBinsCard){display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);align-items:center;column-gap:14px}
@@ -777,7 +810,7 @@ header.top #updated{display:none}
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612120127","../orders.js":"../orders.js?v=2612120127","./printplan.js":"./printplan.js?v=2612120127","./inventory.js":"./inventory.js?v=2612120127","../collections.js":"../collections.js?v=2612120127","../items.js":"../items.js?v=2612120127","./today.js":"./today.js?v=2612120127"}}</script>
+<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612121354","../orders.js":"../orders.js?v=2612121354","./printplan.js":"./printplan.js?v=2612121354","./inventory.js":"./inventory.js?v=2612121354","../collections.js":"../collections.js?v=2612121354","../items.js":"../items.js?v=2612121354","./today.js":"./today.js?v=2612121354"}}</script>
 <script type="module">
 import * as db from "../supabase.js";
 import * as orders from "../orders.js";
