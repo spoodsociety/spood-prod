@@ -344,17 +344,24 @@ function statusHint(o) {
   return null;
 }
 
-// catalog tags on a line's item: the collections that pin this exact design + colorway (e.g. Neon Halloween)
-const lineTag = (l) => { if (lineKind(l) === "enc") return ""; const r = invRowOf(l); return r && r.tags ? String(r.tags).trim() : ""; };
+// catalog tags on a line's item: the collections that pin this exact design + colorway (e.g. Neon Halloween).
+// A collection made only of colorways labels its pieces wherever they are. A collection with pieces of its own (Advent Calendar) pins a
+// color on pieces it shares, so its label shows only on an order that has one of its own pieces: a Sage Green bowl is an Advent Calendar
+// bowl in an Advent Calendar order and a plain bowl on any other.
+const collNames = (s) => (s ? String(s).split(",").map((x) => x.trim()).filter(Boolean) : []);
+let ownInv = null, ownSet = new Set();
+const hasOwnPieces = (name) => { if (ownInv !== store.inv) { ownInv = store.inv; ownSet = new Set(store.inv.flatMap((r) => collNames(r.collection))); } return ownSet.has(name); };
+const lineTag = (l, o) => { if (lineKind(l) === "enc") return ""; const r = invRowOf(l); if (!r || !r.tags) return "";
+  return collNames(r.tags).filter((t) => !hasOwnPieces(t) || ((o && o.lines) || []).some((x) => collNames((invRowOf(x) || {}).collection).includes(t))).join(", "); };
 // one label on the card when every tagged line on the order is the same special version; otherwise each line carries its own
-const orderTag = (o) => { const tags = (o.lines || []).map(lineTag).filter(Boolean); return tags.length > 1 && tags.every((t) => t === tags[0]) ? tags[0] : ""; };
+const orderTag = (o) => { const tags = (o.lines || []).map((l) => lineTag(l, o)).filter(Boolean); return tags.length > 1 && tags.every((t) => t === tags[0]) ? tags[0] : ""; };
 
 function lineHtml(o, l, cardTag = "") {
   const e = eff(l); const kind = e.kind; const head = kind === "enc"; const key = l.uid; const open = BIN.open === key; const busy = store.busy.has("l:" + key);
   const canMark = kind === "print"; const packable = canPack(l); const pull = e.st === "shelf" || (e.st === "packed" && e.from === "shelf");
   const cls = (e.st === "packed" ? "s-packed " + (e.from === "shelf" ? "s-shelf" : "s-done") : e.st === "print" ? "s-print" : e.st === "printing" ? "s-printing" : e.st === "printed" ? "s-done" : e.st === "shelf" ? "s-shelf" : e.st === "out" ? "s-out" : "") + (head ? " s-head" : "");
   const r = invRowOf(l); const qty = Number(l.qty) || 1;
-  const tag = lineTag(l);
+  const tag = lineTag(l, o);
   // the catalog's own name for the item (product name + size/color); a special version shows as a label, not a prefix
   const label = head ? encHead(l) : (qty > 1 ? qty + " × " : "") + (r ? r.name || r.item : cleanText(l.text).replace(/^\d{1,2}\s*[x×]?\s+(?=[a-z])/i, ""));
   const tagHtml = tag && tag !== cardTag ? `<span class="bvtag">${esc(tag)}</span>` : "";
@@ -461,7 +468,7 @@ function compactHtml(list, q, today, lab) {
       const cv = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const custom = !head && (cv ? cv.size_code === "custom" : !r && isCustom(l.text)); const dims = custom ? fmtSize(l) : "";
       const key = (head ? "e:" + label : r ? "i:" + r.id : "t:" + normName(label)) + (dims ? "|" + dims : "");
       let c = cols.get(k); if (!c) cols.set(k, (c = { k, items: new Map(), pieces: 0 }));
-      let g = c.items.get(key); if (!g) c.items.set(key, (g = { key, label, dims, tag: head ? "" : lineTag(l), n: 0, st: {}, who: new Map(), flags: new Set() }));
+      let g = c.items.get(key); if (!g) c.items.set(key, (g = { key, label, dims, tag: head ? "" : lineTag(l, o), n: 0, st: {}, who: new Map(), flags: new Set() })); else if (!head && g.tag && g.tag !== lineTag(l, o)) g.tag = ""; // a box holds many orders: it keeps a label only when every line in it carries that label
       const qty = head ? ep.n : Number(l.qty) || 1; const a = Math.min(qty, Number(e.a) || 0);
       const add = (st, n) => { if (n > 0) g.st[st] = (g.st[st] || 0) + n; };
       if (e.part) { add("shelf", a); add("print", qty - a); } else if (e.st === "out") { add("shelf", a); add("out", qty - a); } else add(e.st, qty);
