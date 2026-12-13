@@ -1,7 +1,7 @@
 // Print Plan: pick a printer, add pieces to its plate, press Printing; then run batches and finalize. Line states save to order_lines (set_line_state);
 // the queue layout and settings save to app_state key printplan2/main (set_app_state).
 import * as db from "../supabase.js";
-import { $, esc, plural, isoDay, addDays, NO_DATE, store, onChange, load, alloc, owed, free, lineKind, lineSpec, isCustom, shipBy, readyBy, isExpress, rank, sizeLabel, sizeShow, doorShow, toast, confirmBox, reloadOrder, reloadInventory, cleanText, setErr, fmtSize, cardHtml, modal, openOrderForm, rowParts, pressing, afterPress, cat, platColor, binScrollbar } from "../orders.js";
+import { $, esc, plural, isoDay, addDays, NO_DATE, store, onChange, load, alloc, owed, free, lineKind, lineSpec, isCustom, shipBy, readyBy, isExpress, rank, sizeLabel, sizeShow, doorShow, toast, confirmBox, reloadOrder, reloadInventory, cleanText, setErr, fmtSize, printSize, cardHtml, modal, openOrderForm, rowParts, pressing, afterPress, cat, platColor, binScrollbar } from "../orders.js";
 
 const KEY = "printplan2/main";
 const PRINTERS = [1, 2, 3, 4, 5, 6];
@@ -46,7 +46,7 @@ function rebuildCatalog() {
       const sp = lineSpec(l); const qty = Math.max(1, Number(l.qty) || 1); const a = (l.print_state || "") === "" ? alloc.get(l.uid) || 0 : 0;
       const bin = l.packed ? "done" : l.print_state === "printing" || l.print_state === "printed" ? l.print_state : "print";
       const hours = hoursFor(sp.name, sp.size, sp.inv); const est = !savedHours(sp.name, sp.size, sp.inv);
-      for (let n = 0; n < qty; n++) pieces.push({ id: qty > 1 ? l.uid + "#" + n : l.uid, line: l.uid, qty, bin, onShelf: n < a, orderId: o.id, name: sp.name, size: sp.size, color: sp.color, hours, est, custom: sp.custom || (!sp.inv && isCustom(l.text)), inv: sp.inv, text: cleanText(l.text), note: l.note || "", conflict: l.conflict || "", dims: fmtSize(l) });
+      for (let n = 0; n < qty; n++) pieces.push({ id: qty > 1 ? l.uid + "#" + n : l.uid, line: l.uid, qty, bin, onShelf: n < a, orderId: o.id, name: sp.name, size: sp.size, color: sp.color, hours, est, custom: sp.custom || (!sp.inv && isCustom(l.text)), inv: sp.inv, text: cleanText(l.text), note: l.note || "", conflict: l.conflict || "", dims: fmtSize(l), pmm: printSize(l) });
     }
     orders.push({ id: o.id, customer: o.customer, platform: (o.platform || []).join(", "), readyBy: readyBy(o), express: isExpress(o), pieces, o });
   }
@@ -340,7 +340,7 @@ function addBtn(ps, { all = false, shelf = false, label = "" } = {}) {
 }
 const stockNote = (st) => (st.note ? "Stock not tracked" : `${st.qty ?? 0} in stock`);
 // what the shop knows about a piece that still needs a print, in one line: short for the look-ahead, shelf, recent orders, how many are due
-function pieceNotes(p, gap, up) { const st = stockFor(p); const sold = sold7For(p); return [gap?.short ? `<span class="gapnote" title="${esc(gapTitle(gap))}">Short ${gap.short}</span>` : "", p.conflict ? `<span class="dup miss">${esc(p.conflict)}</span>` : "", st == null ? (p.custom ? `<span class="dup${p.dims ? "" : " miss"}">${esc(p.dims ? "Custom · " + p.dims : "Custom size missing")}</span>` : `<span class="dup">Not in Inventory</span>`) : `<span class="dup${st.qty > 0 ? " instock" : ""}">${esc(stockNote(st))}</span>`, sold ? `<span class="dup" title="Ordered in the last 7 days">${sold} ordered in 7 d</span>` : "", up?.n > 1 ? `<span class="dup" title="Needed in the next ${plural(ui.ahead, "day")}">${up.n} due in ${ui.ahead} d${sizeBreakdown(up.sizes)}</span>` : ""].filter(Boolean).join(""); }
+function pieceNotes(p, gap, up) { const st = stockFor(p); const sold = sold7For(p); return [gap?.short ? `<span class="gapnote" title="${esc(gapTitle(gap))}">Short ${gap.short}</span>` : "", p.conflict ? `<span class="dup miss">${esc(p.conflict)}</span>` : "", st == null ? (p.custom ? `<span class="dup${p.dims ? "" : " miss"}">${esc(p.dims ? "Custom · " + p.dims : "Custom size missing")}${p.dims && p.pmm ? ` <span class="pmm">${esc(p.pmm)}</span>` : ""}</span>` : `<span class="dup">Not in Inventory</span>`) : `<span class="dup${st.qty > 0 ? " instock" : ""}">${esc(stockNote(st))}</span>`, sold ? `<span class="dup" title="Ordered in the last 7 days">${sold} ordered in 7 d</span>` : "", up?.n > 1 ? `<span class="dup" title="Needed in the next ${plural(ui.ahead, "day")}">${up.n} due in ${ui.ahead} d${sizeBreakdown(up.sizes)}</span>` : ""].filter(Boolean).join(""); }
 const pieceLabel = (spec) => `${esc(spec.name)}${spec.size ? " · " + esc(sizeShow(spec)) : ""}${spec.color ? ` <span class="sub">${esc(spec.color)}</span>` : ""}`;
 const stockTag = '<span class="stk">stock</span> ';
 // a piece that belongs to an order opens that order's Bin View card

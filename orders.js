@@ -127,6 +127,9 @@ export function lineKind(l) {
 // a custom-size line's measurements, as entered: "5.9 × 9.84 in", "fits 4.7 × 4.7 in"
 const numStr = (n) => String(Number(n)).replace(/\.0+$/, "");
 export const fmtSize = (l) => { const ns = [l.size_1, l.size_2, l.size_3].filter((n) => n != null && n !== "").map(numStr); return ns.length ? `${l.size_basis === "enclosure" ? "fits " : ""}${ns.join(" × ")} ${l.size_unit || "in"}` : ""; };
+// a custom floor's print size in mm: the measurements as entered, less 1 mm of clearance per side (2 mm off each of W and L). "" for anything that is not a measured custom floor
+export const FLOOR_CLEAR_MM = 1;
+export const printSize = (l) => { const v = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const p = v ? cat.byProduct.get(v.product_id) : null; const floor = p ? /^floor/i.test(p.category || "") && !/wrap/i.test(p.name || "") : /\bfloor\b/i.test(l.text || "") && !/wrap/i.test(l.text || ""); if (!floor) return ""; const k = l.size_unit === "cm" ? 10 : 25.4; const ns = [l.size_1, l.size_2].filter((n) => n != null && n !== "" && Number(n) > 0).map((n) => Math.round((Number(n) * k - 2 * FLOOR_CLEAR_MM) * 10) / 10); return ns.length && ns.every((n) => n > 0) ? `(${ns.map(numStr).join(" × ")} mm)` : ""; };
 export const SIZE_FIELDS = ["size_1", "size_2", "size_3", "size_unit", "size_basis"];
 export const isCustom = (t) => /custom|\d+(\.\d+)?\s*(cm|mm|in\b|inch|"|”|″)|\d\s*[x×]\s*\d/i.test(String(t || ""));
 export const invRowOf = (l) => (l.notion_inventory_id ? store.invById.get(l.notion_inventory_id) : null) || null;
@@ -384,8 +387,8 @@ function lineHtml(o, l, cardTag = "") {
   const sub = e.st === "out" && !head ? (outSub ? `<span class="bvsub">${outSub}</span>` : "") : e.part ? `<span class="bvsub">${e.a} of ${qty} on the shelf · print ${qty - e.a}</span>` : (l.match === "unmatched" && !head ? `<button type="button" class="ninvfind" data-oeline="${key}" data-oid="${o.id}">${needsColor(l) ? "Needs a color" : "Not in catalog"}</button>` : "");
   const noteHtml = l.note ? `<span class="bvsub bvnote">${esc(l.note)}</span>` : "";
   const cv = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const customLine = !head && (cv ? cv.size_code === "custom" : !r && isCustom(l.text));
-  const dims = customLine ? fmtSize(l) : "";
-  const dimsHtml = (dims ? `<span class="bvsub bvdims">${esc(dims)}</span>` : customLine ? `<span class="bvsub bvmiss">Custom size missing</span>` : "") + (l.conflict ? `<span class="bvsub bvmiss">${esc(l.conflict)}</span>` : "") + (held ? `<span class="bvsub bvmiss" data-held="${held.id}">On shelf for ${esc(held.customer)}</span>` : "");
+  const dims = customLine ? fmtSize(l) : ""; const pmm = dims ? printSize(l) : "";
+  const dimsHtml = (dims ? `<span class="bvsub bvdims">${esc(dims)}${pmm ? ` <span class="pmm">${esc(pmm)}</span>` : ""}</span>` : customLine ? `<span class="bvsub bvmiss">Custom size missing</span>` : "") + (l.conflict ? `<span class="bvsub bvmiss">${esc(l.conflict)}</span>` : "") + (held ? `<span class="bvsub bvmiss" data-held="${held.id}">On shelf for ${esc(held.customer)}</span>` : "");
   const tip = `${e.st === "packed" ? "Packed" : LAB[e.st] || ""}${l.state_by ? " · " + l.state_by : ""}\nOrder says: ${cleanText(l.text)}`;
   const box = head ? `<input type="checkbox" class="npack" data-pack="${key}" data-oid="${o.id}" data-from="${pull ? "shelf" : "print"}" ${l.packed ? "checked" : ""} ${packable && !busy ? "" : "disabled"} aria-label="Packed: ${esc(cleanText(l.text))}">`
     : `<span class="bvbox" data-tip="${l.packed ? "Packed" : packable ? "Mark packed" : "Can't pack yet"}"><input type="checkbox" class="npack" data-pack="${key}" data-oid="${o.id}" data-from="${pull ? "shelf" : "print"}" ${l.packed ? "checked" : ""} ${packable && !busy ? "" : "disabled"} aria-label="Packed: ${esc(cleanText(l.text))}"></span>`;
@@ -476,10 +479,10 @@ function compactHtml(list, q, today, lab) {
       const e = eff(l); const head = e.kind === "enc"; const r = invRowOf(l); const ep = head ? encPiece(l) : null;
       const label = head ? ep.label : r ? r.name || r.item : cleanText(l.text).replace(/^\d{1,2}\s*[x×]?\s+(?=[a-z])/i, "");
       if (!whole && !(label + " " + (l.text || "")).toLowerCase().includes(q)) continue;
-      const cv = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const custom = !head && (cv ? cv.size_code === "custom" : !r && isCustom(l.text)); const dims = custom ? fmtSize(l) : "";
+      const cv = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const custom = !head && (cv ? cv.size_code === "custom" : !r && isCustom(l.text)); const dims = custom ? fmtSize(l) : ""; const pmm = dims ? printSize(l) : "";
       const key = (head ? "e:" + label : r ? "i:" + r.id : "t:" + normName(label)) + (dims ? "|" + dims : "");
       let c = cols.get(k); if (!c) cols.set(k, (c = { k, items: new Map(), pieces: 0 }));
-      let g = c.items.get(key); if (!g) c.items.set(key, (g = { key, label, dims, tag: head ? "" : lineTag(l, o), n: 0, st: {}, who: new Map(), flags: new Set() })); else if (!head && g.tag && g.tag !== lineTag(l, o)) g.tag = ""; // a box holds many orders: it keeps a label only when every line in it carries that label
+      let g = c.items.get(key); if (!g) c.items.set(key, (g = { key, label, dims, pmm, tag: head ? "" : lineTag(l, o), n: 0, st: {}, who: new Map(), flags: new Set() })); else if (!head && g.tag && g.tag !== lineTag(l, o)) g.tag = ""; // a box holds many orders: it keeps a label only when every line in it carries that label
       const qty = head ? ep.n : Number(l.qty) || 1; const a = Math.min(qty, Number(e.a) || 0);
       const add = (st, n) => { if (n > 0) g.st[st] = (g.st[st] || 0) + n; };
       if (e.part) { add("shelf", a); add("print", qty - a); } else if (e.st === "out") { add("shelf", a); add("out", qty - a); } else add(e.st, qty);
@@ -498,7 +501,7 @@ function compactHtml(list, q, today, lab) {
     if (!g) return "<td></td>";
     const id = c.k + "|" + g.key; const open = BIN.cOpen === id; const orders = g.who.size;
     const st = CST.filter(([s]) => g.st[s]).map(([s, w]) => `<i class="t-${s}">${g.st[s]} ${w}</i>`).join(" · ");
-    return `<td class="c-${(CST[lead(g)] || ["none"])[0]}"><button type="button" class="cbox" data-cbox="${esc(id)}" aria-expanded="${open}"><span class="cname">${g.tag ? `<span class="bvtag">${esc(g.tag)}</span>` : ""}${esc(g.label)}${g.dims ? ` <span class="cdims">${esc(g.dims)}</span>` : ""}</span><b class="cneed">${g.n === orders ? plural(orders, "order") : `${plural(g.n, "piece")}, ${plural(orders, "order")}`}</b>${st ? `<span class="cst">${st}</span>` : ""}${[...g.flags].map((f) => `<span class="cflag">${esc(f)}</span>`).join("")}</button>${open ? `<div class="cwho">${[...g.who.values()].map((w) => `<button type="button" data-obedit="${w.o.id}">${esc(w.o.customer)}${w.n > 1 ? ` ×${w.n}` : ""}</button>`).join("")}</div>` : ""}</td>`;
+    return `<td class="c-${(CST[lead(g)] || ["none"])[0]}"><button type="button" class="cbox" data-cbox="${esc(id)}" aria-expanded="${open}"><span class="cname">${g.tag ? `<span class="bvtag">${esc(g.tag)}</span>` : ""}${esc(g.label)}${g.dims ? ` <span class="cdims">${esc(g.dims)}${g.pmm ? ` <span class="pmm">${esc(g.pmm)}</span>` : ""}</span>` : ""}</span><b class="cneed">${g.n === orders ? plural(orders, "order") : `${plural(g.n, "piece")}, ${plural(orders, "order")}`}</b>${st ? `<span class="cst">${st}</span>` : ""}${[...g.flags].map((f) => `<span class="cflag">${esc(f)}</span>`).join("")}</button>${open ? `<div class="cwho">${[...g.who.values()].map((w) => `<button type="button" data-obedit="${w.o.id}">${esc(w.o.customer)}${w.n > 1 ? ` ×${w.n}` : ""}</button>`).join("")}</div>` : ""}</td>`;
   };
   const head = days.map((c) => `<th scope="col" class="${c.k === "overdue" ? "over" : c.k === today ? "today" : ""}">${esc(lab(c.k))}<span class="csub">${plural(c.pieces, "piece")}</span></th>`).join("");
   const rows = Array.from({ length: depth }, (_, i) => `<tr><th scope="row" class="cord">${ORD(i + 1)}</th>${days.map((c) => cell(c, c.list[i])).join("")}</tr>`).join("");
