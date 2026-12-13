@@ -268,7 +268,7 @@ export async function undoDone(id) {
 }
 
 /* ===================== Bin View ===================== */
-const BIN = { days: [], open: null, stOpen: null, layout: "cols", pinned: {}, mode: "open", doneOpen: new Set(), doneLimit: 40 };
+const BIN = { days: [], open: null, stOpen: null, cOpen: null, layout: "cols", pinned: {}, mode: "open", doneOpen: new Set(), doneLimit: 40 };
 // the background refresh waits while a person is in the middle of something: a menu is open, a field has focus, or they touched the page in the last few seconds
 let lastTouch = 0;
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
@@ -435,6 +435,58 @@ export function cardHtml(o) {
   </article>`;
 }
 
+/* Compact layout (Dec 12): the same open orders as a grid. A column per ready-by day (every late day under one Overdue column, as on the
+   day chips), a box per item holding every unpacked piece that day's orders need. It only reads: nothing here saves. A tap on a box lists
+   its customers; a tap on a customer opens the order. */
+const ORD = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const CST = [["print", "to print"], ["printing", "printing"], ["out", "out of stock"], ["shelf", "on shelf"], ["printed", "done"]];
+// an enclosure line as a piece: how many, and its name with the door when the size comes with both doors
+const encPiece = (l) => {
+  const t = cleanText(l.text); const m = t.match(/^(?:(\w+)\s+)?(?:complete\s+)?enclosure(s)?/i) || [];
+  const n = Number(l.qty) > 1 ? Number(l.qty) : { two: 2, three: 3, four: 4 }[String(m[1] || "").toLowerCase()] || (/^\d+$/.test(m[1] || "") ? Number(m[1]) : 0) || 1;
+  const v = encVar(l); const size = v ? v.size : ((t.match(/\b(large|small)\b/i) || [])[1] || "").toLowerCase();
+  const door = size === "large" ? "" : v ? (v.opt === "magnetic" ? "Magnetic" : "Latch") : /magnet/i.test(t) ? "Magnetic" : /latch/i.test(t) ? "Latch" : "";
+  return { n, label: (size ? size[0].toUpperCase() + size.slice(1) + " " : "") + "Enclosure" + (door ? ` (${door})` : "") };
+};
+function compactHtml(list, q, today, lab) {
+  const cols = new Map();
+  for (const o of list) {
+    const rb = readyBy(o); const k = rb < today ? "overdue" : rb;
+    const whole = !q || [o.customer, o.important, o.order_number, o.state].join(" ").toLowerCase().includes(q); // the search found the order itself: show all its pieces
+    for (const l of o.lines || []) {
+      if (l.packed) continue;
+      const e = eff(l); const head = e.kind === "enc"; const r = invRowOf(l); const ep = head ? encPiece(l) : null;
+      const label = head ? ep.label : r ? r.name || r.item : cleanText(l.text).replace(/^\d{1,2}\s*[x×]?\s+(?=[a-z])/i, "");
+      if (!whole && !(label + " " + (l.text || "")).toLowerCase().includes(q)) continue;
+      const cv = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const custom = !head && (cv ? cv.size_code === "custom" : !r && isCustom(l.text)); const dims = custom ? fmtSize(l) : "";
+      const key = (head ? "e:" + label : r ? "i:" + r.id : "t:" + normName(label)) + (dims ? "|" + dims : "");
+      let c = cols.get(k); if (!c) cols.set(k, (c = { k, items: new Map(), pieces: 0 }));
+      let g = c.items.get(key); if (!g) c.items.set(key, (g = { key, label, dims, tag: head ? "" : lineTag(l), n: 0, st: {}, who: new Map(), flags: new Set() }));
+      const qty = head ? ep.n : Number(l.qty) || 1; const a = Math.min(qty, Number(e.a) || 0);
+      const add = (st, n) => { if (n > 0) g.st[st] = (g.st[st] || 0) + n; };
+      if (e.part) { add("shelf", a); add("print", qty - a); } else if (e.st === "out") { add("shelf", a); add("out", qty - a); } else add(e.st, qty);
+      g.n += qty; c.pieces += qty; g.who.set(o.id, { o, n: ((g.who.get(o.id) || {}).n || 0) + qty });
+      if (l.match === "unmatched" && !head) g.flags.add(needsColor(l) ? "Needs a color" : "Not in catalog");
+      if (custom && !dims) g.flags.add("Custom size missing");
+      if (l.conflict) g.flags.add(l.conflict);
+    }
+  }
+  const days = [...cols.values()].sort((a, b) => (a.k === "overdue" ? -1 : b.k === "overdue" ? 1 : a.k.localeCompare(b.k)));
+  if (!days.length) return "";
+  const lead = (g) => { const i = CST.findIndex(([st]) => g.st[st]); return i < 0 ? CST.length : i; }; // what the box still needs most: printing work first, finished pieces last
+  for (const c of days) c.list = [...c.items.values()].sort((a, b) => lead(a) - lead(b) || (b.st.print || 0) - (a.st.print || 0) || b.n - a.n || a.label.localeCompare(b.label));
+  const depth = Math.max(...days.map((c) => c.list.length));
+  const cell = (c, g) => {
+    if (!g) return "<td></td>";
+    const id = c.k + "|" + g.key; const open = BIN.cOpen === id; const orders = g.who.size;
+    const st = CST.filter(([s]) => g.st[s]).map(([s, w]) => `<i class="t-${s}">${g.st[s]} ${w}</i>`).join(" · ");
+    return `<td class="c-${(CST[lead(g)] || ["none"])[0]}"><button type="button" class="cbox" data-cbox="${esc(id)}" aria-expanded="${open}"><span class="cname">${g.tag ? `<span class="bvtag">${esc(g.tag)}</span>` : ""}${esc(g.label)}${g.dims ? ` <span class="cdims">${esc(g.dims)}</span>` : ""}</span><b class="cneed">${g.n === orders ? plural(orders, "order") : `${plural(g.n, "piece")}, ${plural(orders, "order")}`}</b>${st ? `<span class="cst">${st}</span>` : ""}${[...g.flags].map((f) => `<span class="cflag">${esc(f)}</span>`).join("")}</button>${open ? `<div class="cwho">${[...g.who.values()].map((w) => `<button type="button" data-obedit="${w.o.id}">${esc(w.o.customer)}${w.n > 1 ? ` ×${w.n}` : ""}</button>`).join("")}</div>` : ""}</td>`;
+  };
+  const head = days.map((c) => `<th scope="col" class="${c.k === "overdue" ? "over" : c.k === today ? "today" : ""}">${esc(lab(c.k))}<span class="csub">${plural(c.pieces, "piece")}</span></th>`).join("");
+  const rows = Array.from({ length: depth }, (_, i) => `<tr><th scope="row" class="cord">${ORD(i + 1)}</th>${days.map((c) => cell(c, c.list[i])).join("")}</tr>`).join("");
+  return `<div class="nscroll"><div></div></div><div class="nboard cgrid"><table class="ctab"><thead><tr><th class="cord"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 // Redrawing the board must not move it: keep the column scroll and the page position across every refresh and click.
 // The board is swapped only when it would look different: a refresh that changed nothing leaves the screen (and whatever is being tapped) alone.
 export function binRender() {
@@ -471,6 +523,7 @@ function binDraw(box) {
   const undo = recentDone.filter((x) => Date.now() - x.at < 120000);
   const undoHtml = undo.length ? `<div class="card binundo"><b>Recently marked Done</b>${undo.map((u) => `<div class="binundo-row"><span>${esc(u.customer)}</span><button type="button" class="btn ghost mini" data-undo="${u.id}"${store.busy.has("o:" + u.id) ? " disabled" : ""}>Undo</button></div>`).join("")}</div>` : "";
   if (!list.length) { box.innerHTML = undoHtml + `<div class="card"><div class="empty">${all.length ? "No orders match." : "Bin View is empty. Nothing to pack."}</div></div>`; return; }
+  if (BIN.layout === "compact") { box.innerHTML = undoHtml + (compactHtml(list, q, today, lab) || `<div class="card"><div class="empty">No pieces match.</div></div>`); return; }
   const cols = []; list.forEach((o) => { const k = readyBy(o); let c = cols.find((x) => x.k === k); if (!c) { c = { k, list: [] }; cols.push(c); } c.list.push(o); }); cols.sort((a, b) => a.k.localeCompare(b.k));
   const colLab = (k) => (k === NO_DATE ? "No ship date" : new Date(k + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }));
   // the column is the ready-by day; the header also says when its orders ship (Dec 7). A Friday column can hold Saturday and Monday.
@@ -517,7 +570,7 @@ function binWire() {
   $("#binSearch").oninput = () => { BIN.doneLimit = 40; binRender(); }; $("#binPlat").onchange = () => { BIN.doneLimit = 40; binRender(); };
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-binmode]"); if (!b || BIN.mode === b.dataset.binmode) return; BIN.mode = b.dataset.binmode; BIN.doneLimit = 40; BIN.open = null; BIN.stOpen = null; binRender(); if (BIN.mode === "done") load({ done: true }); });
   $("#binDays").addEventListener("click", (e) => { const b = e.target.closest("[data-day]"); if (!b) return; const k = b.dataset.day; if (k === "all") BIN.days = []; else BIN.days = BIN.days.includes(k) ? BIN.days.filter((x) => x !== k) : [...BIN.days, k]; binRender(); });
-  document.addEventListener("click", (e) => { const b = e.target.closest("[data-binlay]"); if (!b) return; BIN.layout = b.dataset.binlay; try { localStorage.setItem("spood.bin.layout", BIN.layout); } catch (x) {} binRender(); });
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-binlay]"); if (!b) return; BIN.layout = b.dataset.binlay; BIN.open = null; BIN.stOpen = null; BIN.cOpen = null; try { localStorage.setItem("spood.bin.layout", BIN.layout); } catch (x) {} binRender(); });
   document.addEventListener("click", (e) => { if ((BIN.open || BIN.stOpen) && !e.target.closest(".nmenu,[data-binopen],[data-stopen]")) { BIN.open = null; BIN.stOpen = null; binRender(); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (BIN.open || BIN.stOpen)) { BIN.open = null; BIN.stOpen = null; binRender(); } });
   const orderOf = (id) => store.orders.find((x) => x.id === id);
@@ -529,6 +582,7 @@ function binWire() {
     if ((b = t.closest("[data-donemore]"))) { BIN.doneLimit += 40; binRender(); return; }
     if ((b = t.closest("[data-doneundo]"))) { const o = orderOf(b.dataset.doneundo); if (!o) return; const to = o.done_prev && obPick(o.done_prev) !== "Done" ? obPick(o.done_prev) : "Not started";
       if (await confirmBox({ title: "Put back on the board?", body: `${esc(o.customer)} goes back to <b>${esc(to)}</b>. Packed pieces stay off the shelf until they are unticked.`, ok: "Put back" })) undoDone(o.id); return; }
+    if ((b = t.closest("[data-cbox]"))) { BIN.cOpen = BIN.cOpen === b.dataset.cbox ? null : b.dataset.cbox; binRender(); return; }
     if ((b = t.closest("[data-det]"))) { BIN.pinned[b.dataset.det] = !BIN.pinned[b.dataset.det]; binRender(); return; }
     if ((b = t.closest("[data-review]"))) { const o = orderOf(b.dataset.review); if (o) confirmReview(o); return; }
     if ((b = t.closest("[data-obdup]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = null; duplicateOrder(orderOf(b.dataset.obdup)); return; }

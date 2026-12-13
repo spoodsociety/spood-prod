@@ -146,6 +146,26 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
 .ncol .ncount{color:var(--muted);font-weight:400}
 .ncards{display:flex;flex-direction:column;gap:12px}
 .nboard.rows .ncol .ncards{gap:12px}
+/* Bin View, Compact: a grid, ready-by days across, one box per item */
+.nboard.cgrid{display:block;scroll-snap-type:none}
+.ctab{border-collapse:collapse;background:var(--surface);color:var(--fg);font:400 max(12px,.8rem)/1.35 var(--body)}
+.ctab th,.ctab td{border:1px solid var(--edge);padding:0;text-align:left;vertical-align:top}
+.ctab thead th{background:var(--n-col);padding:6px 8px;font:800 .95rem/1.2 var(--display);white-space:nowrap}
+.ctab thead th.over{color:var(--bad)}.ctab thead th.today{color:var(--warn)}
+.ctab .csub{display:block;font:400 max(12px,.75rem)/1.3 var(--body);color:var(--muted)}
+.ctab .cord{position:sticky;left:0;z-index:2;background:var(--n-col);padding:6px 8px;font:800 max(12px,.8rem)/1.35 var(--body);white-space:nowrap}
+.ctab td{width:172px;min-width:150px;max-width:210px}
+.cbox{display:block;width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:6px 8px;cursor:pointer}
+.cbox>span,.cbox>b{display:block}
+.cbox:hover .cname{text-decoration:underline dotted}
+.cbox .bvtag{font-size:max(12px,.68rem)}
+.cdims{color:var(--muted)}
+.cneed{font-weight:800}
+.cst{font-style:italic}.cst i{white-space:nowrap}
+.cst .t-print{color:var(--st-print)}.cst .t-printing{color:var(--st-run)}.cst .t-out{color:var(--st-out)}.cst .t-printed{color:var(--st-ok)}
+.cflag{color:var(--st-out);font-weight:700}
+.cwho{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 7px}
+.cwho button{border:0;border-radius:999px;background:var(--n-purple-bg);color:var(--fg);font:600 max(12px,.75rem)/1.4 var(--body);padding:2px 8px;cursor:pointer;text-align:left}
 .ncard{background:var(--n-card);border-radius:18px;padding:12px 12px 10px;box-shadow:var(--bub-sm);border:1px solid var(--hi);display:flex;flex-direction:column;gap:6px;font-size:.86rem;min-width:0}
 .ncard.flash{outline:3px solid #f5b400;outline-offset:2px}
 .ncard-t{font:700 .95rem/1.25 var(--body);overflow-wrap:anywhere;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -692,7 +712,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
       <div id="binSources" class="nsrcbox" hidden></div>
       <div class="daychips" id="binDays" role="group" aria-label="Ready day"></div>
       <div class="row" style="justify-content:flex-start;gap:8px"><input id="binSearch" type="search" placeholder="Search customer, item or note" aria-label="Search bins" style="flex:1;min-width:160px">
-        <select id="binPlat" aria-label="Platform"><option value="">All platforms</option></select><span class="binlay" id="binLay" role="group" aria-label="Layout"><button type="button" data-binlay="cols" title="One column per ready day">▥ Columns</button><button type="button" data-binlay="rows" title="One row per ready day">☰ Rows</button></span></div>
+        <select id="binPlat" aria-label="Platform"><option value="">All platforms</option></select><span class="binlay" id="binLay" role="group" aria-label="Layout"><button type="button" data-binlay="cols" title="One column per ready day">▥ Columns</button><button type="button" data-binlay="rows" title="One row per ready day">☰ Rows</button><button type="button" data-binlay="compact" title="One box per item, by ready day">▦ Compact</button></span></div>
       <details class="fold" data-fold="bininvhow"><summary><span class="sub">When do items come out of inventory?</span></summary>
         <div class="sub" style="line-height:1.5;margin-top:6px"><b>When its line is ticked packed.</b> A piece taken from the shelf comes off its Inventory count at that moment, and unticking puts it back. A piece printed fresh for the order never sat on the shelf, so it changes nothing. Mark Done takes only what unticked lines still hold.</div></details>
     </div>
@@ -719,7 +739,7 @@ body.testcopy::after{content:"TEST COPY";position:fixed;top:0;left:50%;transform
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612121505","./orders.js":"./orders.js?v=2612121505","./printplan.js":"./printplan.js?v=2612121505","./inventory.js":"./inventory.js?v=2612121505","./collections.js":"./collections.js?v=2612121505","./items.js":"./items.js?v=2612121505"}}</script>
+<script type="importmap">{"imports":{"./supabase.js":"./supabase.js?v=2612121645","./orders.js":"./orders.js?v=2612121645","./printplan.js":"./printplan.js?v=2612121645","./inventory.js":"./inventory.js?v=2612121645","./collections.js":"./collections.js?v=2612121645","./items.js":"./items.js?v=2612121645"}}</script>
 <script type="module">
 import * as db from "./supabase.js";
 import * as orders from "./orders.js";
