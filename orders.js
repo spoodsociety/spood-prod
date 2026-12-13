@@ -313,6 +313,15 @@ function takeFrom(o, l) {
   for (const x of store.open) { if (x.id === o.id) continue; for (const m of x.lines || []) { const same = (r && m.notion_inventory_id === r.id) || normName(cleanText(m.text)) === me; if (!same || m.packed) continue; const e = eff(m); if (e.st === "printed" || e.st === "printing" || e.st === "shelf") out.push({ o: x, l: m, st: e.st }); } }
   return out.sort((a, b) => shipBy(b.o).localeCompare(shipBy(a.o)));
 }
+// A shelf piece stays with the order it was given to (hq.shelf_alloc stores the hand-out). A line that still needs its piece says so
+// when an order that ships later holds one, so a person can move it: Change to print on that line frees the piece for this one.
+function heldLater(o, l, e) {
+  if (l.packed || (l.print_state || "") || !(e.st === "print" || e.st === "out")) return null;
+  const r = invRowOf(l); if (!r || r.in_stock == null) return null;
+  const at = store.open.findIndex((x) => x.id === o.id); if (at < 0) return null;
+  for (let i = at + 1; i < store.open.length; i++) { const x = store.open[i]; if ((x.lines || []).some((m) => m.notion_inventory_id === r.id && !m.packed && (alloc.get(m.uid) || 0) > 0)) return x; }
+  return null;
+}
 export const hooks = {}; // set by the page: { lanes: () => [{printer, queued, printing}], queue: (lineUids, printer, start, extra) => count, plan: () => promise that this tab has the server's current plan }
 function queueDialog(o, l) {
   const like = alsoPrint(o, l); const lanes = hooks.lanes ? hooks.lanes() : [];
@@ -370,11 +379,13 @@ function lineHtml(o, l, cardTag = "") {
   const marks = (l.tag === "addon" || (!l.tag && /add-?on/i.test(said)) ? `<span class="bvtype t-addon" role="img" aria-label="Add-on" data-tip="Add-on">${SVF(IC.tag).replace('fill="currentColor"', 'fill="none"')}</span>` : "")
     + (l.tag === "gift" || freeNames.some((f) => normName(said).includes(f) || f.includes(normName(said))) ? `<span class="bvtype t-free" role="img" aria-label="Freebie" data-tip="Freebie">${SVF(IC.gift).replace('fill="currentColor"', 'fill="none"')}</span>` : "");
   const icon = marks + stIcon;
-  const sub = e.st === "out" && !head ? `<span class="bvsub">${(r && Number(r.in_stock) > 0 ? "Reserved for earlier orders" : "Out of stock")}${e.a ? ` · ${e.a} of ${qty} on the shelf` : ""}</span>` : e.part ? `<span class="bvsub">${e.a} of ${qty} on the shelf · print ${qty - e.a}</span>` : (l.match === "unmatched" && !head ? `<button type="button" class="ninvfind" data-oeline="${key}" data-oid="${o.id}">${needsColor(l) ? "Needs a color" : "Not in catalog"}</button>` : "");
+  const held = head ? null : heldLater(o, l, e);
+  const outSub = [held ? "" : r && Number(r.in_stock) > 0 ? "Reserved for earlier orders" : "Out of stock", e.a ? `${e.a} of ${qty} on the shelf` : ""].filter(Boolean).join(" · ");
+  const sub = e.st === "out" && !head ? (outSub ? `<span class="bvsub">${outSub}</span>` : "") : e.part ? `<span class="bvsub">${e.a} of ${qty} on the shelf · print ${qty - e.a}</span>` : (l.match === "unmatched" && !head ? `<button type="button" class="ninvfind" data-oeline="${key}" data-oid="${o.id}">${needsColor(l) ? "Needs a color" : "Not in catalog"}</button>` : "");
   const noteHtml = l.note ? `<span class="bvsub bvnote">${esc(l.note)}</span>` : "";
   const cv = l.variant_id != null ? cat.varById.get(String(l.variant_id)) : null; const customLine = !head && (cv ? cv.size_code === "custom" : !r && isCustom(l.text));
   const dims = customLine ? fmtSize(l) : "";
-  const dimsHtml = (dims ? `<span class="bvsub bvdims">${esc(dims)}</span>` : customLine ? `<span class="bvsub bvmiss">Custom size missing</span>` : "") + (l.conflict ? `<span class="bvsub bvmiss">${esc(l.conflict)}</span>` : "");
+  const dimsHtml = (dims ? `<span class="bvsub bvdims">${esc(dims)}</span>` : customLine ? `<span class="bvsub bvmiss">Custom size missing</span>` : "") + (l.conflict ? `<span class="bvsub bvmiss">${esc(l.conflict)}</span>` : "") + (held ? `<span class="bvsub bvmiss" data-held="${held.id}">On shelf for ${esc(held.customer)}</span>` : "");
   const tip = `${e.st === "packed" ? "Packed" : LAB[e.st] || ""}${l.state_by ? " · " + l.state_by : ""}\nOrder says: ${cleanText(l.text)}`;
   const box = head ? `<input type="checkbox" class="npack" data-pack="${key}" data-oid="${o.id}" data-from="${pull ? "shelf" : "print"}" ${l.packed ? "checked" : ""} ${packable && !busy ? "" : "disabled"} aria-label="Packed: ${esc(cleanText(l.text))}">`
     : `<span class="bvbox" data-tip="${l.packed ? "Packed" : packable ? "Mark packed" : "Can't pack yet"}"><input type="checkbox" class="npack" data-pack="${key}" data-oid="${o.id}" data-from="${pull ? "shelf" : "print"}" ${l.packed ? "checked" : ""} ${packable && !busy ? "" : "disabled"} aria-label="Packed: ${esc(cleanText(l.text))}"></span>`;

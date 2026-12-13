@@ -14,10 +14,14 @@ async def main():
     await tick(K, ua); b = await new_order(K, "ZZ Alloc Sooner", ONE_M, days=1); ub = lines(b)[0]["uid"]; la = lines(a)[0]
     R.check("F3 a sooner order arriving does not take back a piece already packed", la["packed"] and la["st"] == 1 and stock(MUSH) == 0 and "s-packed" in (await line_class(K, ua) or ""), (la, stock(MUSH)))
     R.check("F3 the sooner order shows Needs printing", "s-print" in (await line_class(K, ub) or ""), (await line_class(K, ub), api_alloc(b, MUSH)))
-    # F2 shelf pieces go to the order shipping soonest
+    # F2 a shelf piece stays with the order it was given to; a sooner order that arrives later is flagged (Dec 12)
     await set_count(K, ALIEN, 1); await go_tab(K, "bins"); c = await new_order(K, "ZZ Ship Day 6", ONE_A, days=6); uc = lines(c)[0]["uid"]; c1 = await line_class(K, uc)
     d = await new_order(K, "ZZ Ship Day 1", ONE_A, days=1); ud = lines(d)[0]["uid"]; await press(K, "#refreshBtn"); await settle(K)
-    R.check("F2 one piece on the shelf, two orders: the one shipping sooner gets it, the other needs printing", "s-shelf" in (c1 or "") and "s-shelf" in (await line_class(K, ud) or "") and "s-print" in (await line_class(K, uc) or ""), (c1, await line_class(K, ud), await line_class(K, uc)))
+    held = lambda u: K.evaluate("u => { const f = document.querySelector(`.nline[data-line=\"${u}\"] [data-held]`); return f ? f.textContent : '' }", u)
+    R.check("F2 one piece on the shelf, two orders: the order that was given the piece keeps it when a sooner order arrives", "s-shelf" in (c1 or "") and "s-shelf" in (await line_class(K, uc) or "") and "s-print" in (await line_class(K, ud) or "") and q1("select shelf_held from hq.order_lines where uid = %s", (uc,)) == 1, (c1, await line_class(K, uc), await line_class(K, ud)))
+    R.check("F2 the sooner order's line says who holds the piece, and the holder's line says nothing", await held(ud) == "On shelf for ZZ Ship Day 6" and await held(uc) == "", (await held(ud), await held(uc)))
+    await menu(K, uc, '[data-ls="nostock"]'); await press(K, "#refreshBtn"); await settle(K)
+    R.check("F2 Change to print on the holder frees the piece: the sooner order gets it and the flag goes", "s-shelf" in (await line_class(K, ud) or "") and "s-print" in (await line_class(K, uc) or "") and await held(ud) == "" and await held(uc) == "", (await line_class(K, ud), await line_class(K, uc), await held(ud)))
     await tick(K, ud); R.check("F2 packing it takes the last piece; the shelf is 0, not below", stock(ALIEN) == 0 and lines(d)[0]["packed"], (stock(ALIEN), lines(d)[0]))
     # F4 adjust: scrap one, then try to scrap more than there is
     w0 = stock(WHITE); await open_tile(K, WHITE)

@@ -58,7 +58,7 @@ async def main():
     R.check("K5 changed back to the first color: packed, flag gone, the shelf as it was after the tick", a["item"] == BOWL and a["packed"] and a["was"] is None and "Was " not in f and stock(BOWL) == b0 - 1 and (a["st"], a["pf"]) == (1, "shelf"), (a, f, stock(BOWL)))
 
     # ---- Needs printing pressed by a person
-    await menu(K, rock, '[data-ls="print"]'); a = L(rock); was_ps = a["ps"]
+    await menu(K, rock, ':is([data-ls="print"], [data-ls="nostock"])'); a = L(rock); was_ps = a["ps"]  # the menu says "Change to print" when the copy of live has a free rock for this order
     R.check("K6 the rock is set to Needs printing by hand", was_ps in ("print", "nostock"), a)
     await recolor(K, oid, rock, "Light Pink"); a = L(rock)
     R.check("K6 color changed: Needs printing stays, flagged", a["item"] != ROCK and a["ps"] == was_ps and a["was"] == ROCK, a)
