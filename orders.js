@@ -452,8 +452,68 @@ export function cardHtml(o) {
     ${err}
     <div class="nlines">${ordered.map((l) => lineHtml(o, l, cardTag)).join("") || '<div class="sub">No items on this order.</div>'}</div>
     ${(o.freebie || []).length ? `<div class="sub nfree"><span class="bvtype t-free" aria-hidden="true">${SVF(IC.gift).replace('fill="currentColor"', 'fill="none"')}</span> ${o.freebie.map(esc).join(", ")}</div>` : ""}
-    <div class="ncard-f">${[o.order_date ? `Ordered ${esc(fmtDay(o.order_date))}` : "", o.ship_by ? `Ships ${esc(fmtDay(o.ship_by))}` : ""].filter(Boolean).join(" · ")}<span style="flex:1"></span>v${o.version}</div>
+    <div class="ncard-f">${[o.order_date ? `Ordered ${esc(fmtDay(o.order_date))}` : "", o.ship_by ? `Ships ${esc(fmtDay(o.ship_by))}` : ""].filter(Boolean).join(" · ")}<span style="flex:1"></span><button type="button" class="nver" data-ohist="${o.id}" title="Change history" aria-label="Change history for ${esc(o.customer)}, version ${o.version}">v${o.version}</button></div>
   </article>`;
+}
+
+/* Change history (Dec 14): the card's version number opens every recorded save of the order, newest first. It only reads.
+   The database keeps each save's before and after (hq.order_history); this lists what differs between the two.
+   A version with no record (the Print Plan letting go of a piece, a sale linked, an item renamed) is listed as such, never skipped.
+   Done, Needs printing and packed marks are not versions: they do not change the number and are not listed here. */
+const H_FIELDS = [["customer", "Customer"], ["handle", "Handle"], ["platform", "Platform"], ["order_number", "Order #"], ["shipping_number", "Tracking #"], ["order_date", "Ordered"], ["ship_by", "Ships"], ["ship_type", "Shipping"],
+  ["status", "Status"], ["state", "State"], ["important", "Important"], ["summary", "Order notes"], ["notes", "Notes"], ["collections", "Collection"], ["freebie", "Freebie"], ["order_type", "Type"]];
+const H_DAYS = new Set(["order_date", "ship_by"]);
+const hVal = (k, v) => (v == null || v === "" || (Array.isArray(v) && !v.length) ? "" : Array.isArray(v) ? v.join(", ") : H_DAYS.has(k) ? fmtDay(String(v).slice(0, 10)) : String(v).split("\n").map((x) => x.trim()).filter(Boolean).join(" / "));
+const hName = (l) => { const r = invRowOf(l); const n = (r && (r.name || r.item)) || cleanText(l.text) || "Line"; const sz = fmtSize(l); return (Number(l.qty) > 1 ? l.qty + "× " : "") + n + (sz && !n.includes(sz) ? " · " + sz : ""); };
+const hWho = (r) => (r.source === "notion" || /^u_/.test(r.by_user || "") ? "Notion import" : r.by_user || "");
+const hState = (l) => (l.packed ? "Packed" : LAB[l.print_state] || "No mark");
+// one recorded save -> the list of what it changed: [{k: label, a: was, b: now}] (a or b may be "")
+export function historyChanges(before, after) {
+  const out = [];
+  if (!after) return [{ k: "Order removed", a: "", b: "" }];
+  const al = after.lines || [];
+  if (!before) return [{ k: "Order entered", a: "", b: plural(al.length, "item") }];
+  if (!before.deleted_at !== !after.deleted_at) out.push({ k: after.deleted_at ? "Order deleted" : "Order restored", a: "", b: "" });
+  for (const [k, label] of H_FIELDS) { const a = hVal(k, before[k]), b = hVal(k, after[k]); if (a !== b) out.push({ k: label, a, b }); }
+  const bl = before.lines || [];
+  if ([...bl, ...al].some((l) => !l.uid)) { // saves recorded before lines had ids (Oct 2026): compare the two lists by what each line reads
+    const count = (ls) => { const m = new Map(); for (const l of ls) { const n = hName(l); m.set(n, (m.get(n) || 0) + 1); } return m; }; const cb = count(bl), ca = count(al);
+    for (const [n, c] of ca) for (let i = cb.get(n) || 0; i < c; i++) out.push({ k: "Added", a: "", b: n });
+    for (const [n, c] of cb) for (let i = ca.get(n) || 0; i < c; i++) out.push({ k: "Removed", a: n, b: "" });
+    return out;
+  }
+  const bm = new Map(bl.map((l) => [l.uid, l])); const am = new Map(al.map((l) => [l.uid, l]));
+  for (const l of al) if (!bm.has(l.uid)) out.push({ k: "Added", a: "", b: hName(l) });
+  for (const l of bl) if (!am.has(l.uid)) out.push({ k: "Removed", a: hName(l), b: "" });
+  for (const l of al) {
+    const b = bm.get(l.uid); if (!b) continue; const n = hName(l), nb = hName(b);
+    const item = (b.notion_inventory_id || "") !== (l.notion_inventory_id || "") || (b.variant_id ?? "") !== (l.variant_id ?? "");
+    if (item || nb !== n) out.push({ k: item ? "Item" : "Line", a: nb, b: n });
+    else if (cleanText(b.text) !== cleanText(l.text)) out.push({ k: "Order says", a: cleanText(b.text), b: cleanText(l.text), of: n });
+    if ((b.note || "") !== (l.note || "")) out.push({ k: "Note", a: b.note || "", b: l.note || "", of: n });
+    if ((b.tag || "") !== (l.tag || "")) out.push({ k: "Tag", a: b.tag || "", b: l.tag || "", of: n });
+    if (hState(b) !== hState(l)) out.push({ k: "Mark", a: hState(b), b: hState(l), of: n });
+  }
+  return out;
+}
+// the rows from read_order_history -> one entry per version, newest first, with the versions nothing recorded
+export function historyEntries(h) {
+  const rows = (h && h.rows) || []; const seen = new Map();
+  for (const r of rows) { const v = Number((r.after || r.before || {}).version) + (r.after ? 0 : 1); seen.set(v, { v, at: r.at, who: hWho(r), changes: historyChanges(r.before, r.after) }); }
+  const top = Math.max(Number(h && h.version) || 1, ...seen.keys(), 1); const out = [];
+  for (let v = top; v >= 1; v--) out.push(seen.get(v) || (v === 1 ? { v, at: h && h.created_at, who: "", changes: [{ k: "Order entered", a: "", b: "" }] } : { v, at: "", who: "", changes: [], none: true }));
+  return out;
+}
+const hRow = (c) => `<li>${c.of ? `<span class="oh-of">${esc(c.of)}</span> ` : ""}<b>${esc(c.k)}</b>${c.a || c.b ? " " : ""}${c.a ? `<span class="oh-a">${esc(c.a)}</span>` : ""}${c.a && c.b ? " → " : c.a ? " removed" : ""}${c.b ? `<span class="oh-b">${esc(c.b)}</span>` : ""}</li>`;
+export function historyHtml(h) {
+  return historyEntries(h).map((e) => `<section class="oh-e${e.none ? " none" : ""}"><header><b>v${e.v}</b>${e.at ? `<span>${esc(fmtWhen(e.at))}</span>` : ""}${e.who ? `<span>${esc(e.who)}</span>` : ""}${e.none ? "<span>No record</span>" : ""}</header>${e.none ? "" : e.changes.length ? `<ul>${e.changes.map(hRow).join("")}</ul>` : '<ul><li class="oh-same">Saved, nothing changed</li></ul>'}</section>`).join("");
+}
+export async function openHistory(o) {
+  if (!o) return;
+  const m = modal(`<h3>Change history</h3><p class="oh-sub">${esc(o.customer)}</p><div class="ohist" aria-live="polite"><div class="sub">Reading…</div></div><div class="row"><button type="button" class="btn ghost" data-no>Close</button></div>`, { label: "Change history for " + o.customer });
+  m.el.querySelector(".obmodal-card").classList.add("ohcard"); const box = m.el.querySelector(".ohist"); const x = m.el.querySelector("[data-no]"); x.onclick = m.close; x.focus();
+  try { const h = await db.readOrderHistory(o.id); if (!h) throw new Error("This order no longer exists"); box.innerHTML = historyHtml(h); }
+  catch (e) { console.error(e); box.innerHTML = `<div class="err">${esc(db.errText(e))}</div>`; }
 }
 
 /* Compact layout (Dec 12): the same open orders as a grid. A column per ready-by day (every late day under one Overdue column, as on the
@@ -606,6 +666,7 @@ function binWire() {
     if ((b = t.closest("[data-cbox]"))) { BIN.cOpen = BIN.cOpen === b.dataset.cbox ? null : b.dataset.cbox; binRender(); return; }
     if ((b = t.closest("[data-det]"))) { BIN.pinned[b.dataset.det] = !BIN.pinned[b.dataset.det]; binRender(); return; }
     if ((b = t.closest("[data-review]"))) { const o = orderOf(b.dataset.review); if (o) confirmReview(o); return; }
+    if ((b = t.closest("[data-ohist]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = null; openHistory(orderOf(b.dataset.ohist)); return; }
     if ((b = t.closest("[data-obdup]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = null; duplicateOrder(orderOf(b.dataset.obdup)); return; }
     if ((b = t.closest("[data-obedit]"))) { e.stopPropagation(); openOrderForm(orderOf(b.dataset.obedit)); return; }
     if ((b = t.closest("[data-oeline]"))) { e.stopPropagation(); BIN.open = null; openOrderForm(orderOf(b.dataset.oid), b.dataset.oeline); return; }

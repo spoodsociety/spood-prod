@@ -262,6 +262,12 @@ button.ntext{background:none;border:0;padding:0;margin:0;font:inherit;text-align
 .bvstock.out{color:var(--st-print);background:color-mix(in srgb,var(--st-print) 10%,transparent)}.bvstock svg{width:12px;height:12px}
 .ninvfind{justify-self:start;border:0;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--st-out) 14%,transparent);color:var(--st-out);font:600 max(12px,.72rem)/1.4 var(--body)}
 .ncard-f{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px;margin-top:2px;font-size:.78rem;color:var(--muted)}
+.nver{background:none;border:0;margin:-10px -10px -10px 0;padding:10px;font:inherit;line-height:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px;border-radius:8px}.nver:hover,.nver:focus-visible{color:var(--fg);background:var(--accent-soft)}
+.pqorder .ncard .nver{text-decoration:none}
+.obmodal-card.ohcard{max-width:560px;max-height:92vh;display:flex;flex-direction:column}.obmodal-card.ohcard .oh-sub{margin:-6px 0 10px}.obmodal-card.ohcard .row{margin-top:12px}
+.ohist{overflow:auto;min-height:60px;border:1px solid var(--line);border-radius:16px;font-size:.86rem;line-height:1.4}
+.oh-e{padding:9px 12px;border-bottom:1px solid var(--line)}.oh-e:last-child{border-bottom:0}.oh-e header{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;color:var(--muted);font-size:.78rem}.oh-e header b{color:var(--fg);font-size:.86rem}
+.oh-e ul{margin:4px 0 0;padding:0;list-style:none}.oh-e li{padding:2px 0;overflow-wrap:anywhere}.oh-e.none header,.oh-same,.oh-of{color:var(--muted)}.oh-a{text-decoration:line-through;color:var(--muted)}.ohist>.sub,.ohist>.err{margin:10px 12px}
 .donelist{display:flex;flex-direction:column;gap:12px}
 .doneday h3{margin:0 0 6px;font:800 .95rem var(--display);display:flex;gap:8px;align-items:baseline}.doneday h3 .sub{font:600 .8rem var(--body)}
 .donerow{border-top:1px solid var(--field-line);padding:8px 0;display:flex;flex-direction:column;gap:4px}.doneday .donerow:first-of-type{border-top:0}
@@ -831,7 +837,7 @@ header.top #updated{display:none}
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <div id="modalHost"></div>
 
-<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612131649","../orders.js":"../orders.js?v=2612131649","./printplan.js":"./printplan.js?v=2612131649","./inventory.js":"./inventory.js?v=2612131649","../collections.js":"../collections.js?v=2612131649","../items.js":"../items.js?v=2612131649","./today.js":"./today.js?v=2612131649"}}</script>
+<script type="importmap">{"imports":{"../supabase.js":"../supabase.js?v=2612141455","../orders.js":"../orders.js?v=2612141455","./printplan.js":"./printplan.js?v=2612141455","./inventory.js":"./inventory.js?v=2612141455","../collections.js":"../collections.js?v=2612141455","../items.js":"../items.js?v=2612141455","./today.js":"./today.js?v=2612141455"}}</script>
 <script type="module">
 import * as db from "../supabase.js";
 import * as orders from "../orders.js";

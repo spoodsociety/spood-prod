@@ -41,7 +41,7 @@ export class RpcError extends Error {
 export const errText = (e) => (e instanceof RpcError ? e.message : String((e && e.message) || e || "Something went wrong"));
 
 /* when this tab last wrote: a read that started before a write and finished after it is older than what the screen shows, and is thrown away */
-const READS = new Set(["read_orders", "inventory_rows", "catalog_options", "resolve_lines", "read_app_state", "pick_collection", "read_collections", "read_item", "backup_data", "unlinked_sources"]); // unlinked_sources is read on every refresh: counted as a write, it made that same refresh look out of date
+const READS = new Set(["read_orders", "inventory_rows", "catalog_options", "resolve_lines", "read_app_state", "pick_collection", "read_collections", "read_item", "backup_data", "unlinked_sources", "read_order_history"]); // unlinked_sources is read on every refresh: counted as a write, it made that same refresh look out of date
 let writeAt = 0;
 export const lastWriteAt = () => writeAt;
 const NET = /Failed to fetch|Load failed|NetworkError|fetch failed|network connection/i;
@@ -71,6 +71,8 @@ function ping() { if (!live || !liveOn) return; try { const p = live.send({ type
 
 /* ---------- reads ---------- */
 export const readOrders = (status = "all", id = null) => rpc("read_orders", id ? { p_status: status, p_id: id } : { p_status: status });
+// read_order_history: {id, version, created_at, rows: [{id, at, by_user, source, before, after}]}, oldest first; every save of the order that was recorded
+export const readOrderHistory = (id) => rpc("read_order_history", { p_id: id });
 export const readOrder = async (id) => { const a = await readOrders("all", id); return Array.isArray(a) && a[0] ? a[0] : null; };
 export const inventoryRows = () => rpc("inventory_rows");
 export const catalogOptions = () => rpc("catalog_options");
