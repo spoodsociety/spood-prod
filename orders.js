@@ -207,7 +207,8 @@ export function eff(l) {
   if (kind === "print") {
     const ps = l.print_state || "";
     if (ps === "printing" || ps === "printed") return { st: ps, kind };
-    if (ps === "print" || ps === "nostock") return { st: "print", kind, forced: ps === "nostock" };
+    // Needs printing ("print") still takes a free shelf piece (hq.shelf_alloc deals it one); only Change to print ("nostock") refuses the shelf
+    if (ps === "nostock" || (ps === "print" && !a)) return { st: "print", kind, forced: ps === "nostock" };
     if (a >= qty) return { st: "shelf", kind, a };
     if (a > 0) return { st: "print", kind, a, part: true };
     return { st: "print", kind };
@@ -319,7 +320,7 @@ function takeFrom(o, l) {
 // A shelf piece stays with the order it was given to (hq.shelf_alloc stores the hand-out). A line that still needs its piece says so
 // when an order that ships later holds one, so a person can move it: Change to print on that line frees the piece for this one.
 function heldLater(o, l, e) {
-  if (l.packed || (l.print_state || "") || !(e.st === "print" || e.st === "out")) return null;
+  if (l.packed || !["", "print"].includes(l.print_state || "") || !(e.st === "print" || e.st === "out")) return null;
   const r = invRowOf(l); if (!r || r.in_stock == null) return null;
   const at = store.open.findIndex((x) => x.id === o.id); if (at < 0) return null;
   for (let i = at + 1; i < store.open.length; i++) { const x = store.open[i]; if ((x.lines || []).some((m) => m.notion_inventory_id === r.id && !m.packed && (alloc.get(m.uid) || 0) > 0)) return x; }

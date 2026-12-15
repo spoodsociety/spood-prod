@@ -43,7 +43,7 @@ function rebuildCatalog() {
     for (const l of [...(o.lines || [])].sort((a, b) => a.line_no - b.line_no)) {
       if (lineKind(l) !== "print") continue;
       LINE_BY_UID.set(l.uid, { l, o });
-      const sp = lineSpec(l); const qty = Math.max(1, Number(l.qty) || 1); const a = (l.print_state || "") === "" ? alloc.get(l.uid) || 0 : 0;
+      const sp = lineSpec(l); const qty = Math.max(1, Number(l.qty) || 1); const a = ["", "print"].includes(l.print_state || "") ? alloc.get(l.uid) || 0 : 0;
       const bin = l.packed ? "done" : l.print_state === "printing" || l.print_state === "printed" ? l.print_state : "print";
       const hours = hoursFor(sp.name, sp.size, sp.inv); const est = !savedHours(sp.name, sp.size, sp.inv);
       for (let n = 0; n < qty; n++) pieces.push({ id: qty > 1 ? l.uid + "#" + n : l.uid, line: l.uid, qty, bin, onShelf: n < a, orderId: o.id, name: sp.name, size: sp.size, color: sp.color, hours, est, custom: sp.custom || (!sp.inv && isCustom(l.text)), inv: sp.inv, text: cleanText(l.text), note: l.note || "", conflict: l.conflict || "", dims: fmtSize(l), pmm: printSize(l) });
