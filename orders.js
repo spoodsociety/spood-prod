@@ -434,7 +434,11 @@ export function cardHtml(o) {
   const cur = obPick(o.status); const busy = store.busy.has("o:" + o.id); const plats = o.platform || [];
   const lines = [...(o.lines || [])].sort((a, b) => a.line_no - b.line_no);
   // enclosure headings first, then everything else in order
-  const ordered = [...lines.filter((l) => lineKind(l) === "enc"), ...lines.filter((l) => lineKind(l) !== "enc")];
+  let ordered = [...lines.filter((l) => lineKind(l) === "enc"), ...lines.filter((l) => lineKind(l) !== "enc")];
+  // lines read in from a sale stay with the purchased item they came from (item_no), an enclosure line first in its group;
+  // a line with no item (typed by hand) follows them. A thin divider is drawn where the item changes.
+  const byItem = lines.some((l) => l.item_no != null); const itemOf = (l) => (l.item_no == null ? Infinity : l.item_no);
+  if (byItem) ordered = [...ordered].sort((x, y) => (itemOf(x) === itemOf(y) ? 0 : itemOf(x) < itemOf(y) ? -1 : 1));
   const hint = !busy && BIN.stOpen !== o.id ? statusHint(o) : null;
   const left = unpacked(o);
   const det = ((o.collections || []).length ? `<div class="nprop">${o.collections.map((c) => `<span class="np np-purple">${esc(c)}</span>`).join("")}</div>` : "") + (o.order_number ? `<div class="sub">#${esc(o.order_number)}</div>` : "") + (o.state ? `<div class="sub">${esc(o.state)}</div>` : "");
@@ -451,7 +455,7 @@ export function cardHtml(o) {
     ${o.important ? `<div class="nimp">${esc(o.important).split("\n").map((x) => x.trim()).filter(Boolean).join("<br>")}</div>` : ""}
     ${o.summary ? `<div class="nnotes">${esc(o.summary).split("\n").map((x) => x.trim()).filter(Boolean).join("<br>")}</div>` : ""}
     ${err}
-    <div class="nlines">${ordered.map((l) => lineHtml(o, l, cardTag)).join("") || '<div class="sub">No items on this order.</div>'}</div>
+    <div class="nlines">${ordered.map((l, i) => (byItem && i && itemOf(l) !== itemOf(ordered[i - 1]) ? '<div class="nsplit" aria-hidden="true"></div>' : "") + lineHtml(o, l, cardTag)).join("") || '<div class="sub">No items on this order.</div>'}</div>
     ${(o.freebie || []).length ? `<div class="sub nfree"><span class="bvtype t-free" aria-hidden="true">${SVF(IC.gift).replace('fill="currentColor"', 'fill="none"')}</span> ${o.freebie.map(esc).join(", ")}</div>` : ""}
     <div class="ncard-f">${[o.order_date ? `Ordered ${esc(fmtDay(o.order_date))}` : "", o.ship_by ? `Ships ${esc(fmtDay(o.ship_by))}` : ""].filter(Boolean).join(" · ")}<span style="flex:1"></span><button type="button" class="nver" data-ohist="${o.id}" title="Change history" aria-label="Change history for ${esc(o.customer)}, version ${o.version}">v${o.version}</button></div>
   </article>`;
