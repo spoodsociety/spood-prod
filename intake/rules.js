@@ -196,7 +196,9 @@
     // Galaxy set, terrain floor, gift items.
     // Both woodland sets are still sold; the listing says which (Frankie, Dec 16). "Woodland Whimsy" is the original Woodland set,
     // "Whimsical Woodland" is the new one.
-    [/^woodland whimsy .*enclosure kit/i, 'Woodland', sized(r => LISTINGS['4556836183'](r))],
+    [/^woodland whimsy .*enclosure kit/i, 'Woodland', sized(r => { const x = LISTINGS['4556836183'](r);
+      // Waits in the box until Frankie confirms which set this title is: three orders since Dec 6 were entered as the new set.
+      x[0] = Object.assign({}, x[0], O('Confirm: read as the original Woodland set (acorn hide, log ledges, checkered floor), not the new Whimsical Woodland set')); return x; })],
     // The Woodland accessory kit is an accessory bundle with no floor (Frankie, Dec 16: "we fixed that").
     [/^woodland jumping spider enclosure accessory kit/i, 'Woodland', r => LISTINGS['4555407223'](r)],
     // Gothic enclosure kit: the set's pieces plus enclosure and floor. The floor's second color follows the coffin color (Frankie, Dec 16).
