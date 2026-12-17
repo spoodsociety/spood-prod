@@ -196,9 +196,8 @@
     // Galaxy set, terrain floor, gift items.
     // Both woodland sets are still sold; the listing says which (Frankie, Dec 16). "Woodland Whimsy" is the original Woodland set,
     // "Whimsical Woodland" is the new one.
-    [/^woodland whimsy .*enclosure kit/i, 'Woodland', sized(r => { const x = LISTINGS['4556836183'](r);
-      // Waits in the box until Frankie confirms which set this title is: three orders since Dec 6 were entered as the new set.
-      x[0] = Object.assign({}, x[0], O('Confirm: read as the original Woodland set (acorn hide, log ledges, checkered floor), not the new Whimsical Woodland set')); return x; })],
+    // Confirmed by Frankie Dec 16 ("thsi is the old style. it is an acorn hide and not a hanging acorn. log ledges. no squirrels") and the site listing.
+    [/^woodland whimsy .*enclosure kit/i, 'Woodland', sized(r => LISTINGS['4556836183'](r))],
     // The Woodland accessory kit is an accessory bundle with no floor (Frankie, Dec 16: "we fixed that").
     [/^woodland jumping spider enclosure accessory kit/i, 'Woodland', r => LISTINGS['4555407223'](r)],
     // Gothic enclosure kit: the set's pieces plus enclosure and floor. The floor's second color follows the coffin color (Frankie, Dec 16).
@@ -206,7 +205,15 @@
       if (!cc) return null;
       const out = [enclosure(e), L('Coffin Hide', [cc]), L('Cathedral Window Ledge', ['Small', 'Black']), L('Gothic Web Climb', [piece(e), 'Black'])];
       out.push(/substrate/i.test(r.get(/floor type/i)) ? L('Substrate + Moss') : L('Checkered Floor', [fit(e), 'Black + ' + cc]));
-      out.push(L('Faux Plant', [], G('Faux plant on the Gothic kit is from past entries, not confirmed')));
+      out.push(L('Faux Plant', [], { qty: 2 })); // the site listing: "2 magnetic faux plants"
+      return out.concat(addons(r)); })],
+    // Haunted Halloween kit, from the site listing (checked Dec 16): ghost hide, web climb, 2 bat ledges, 2 black plants,
+    // black & white checkered floor, orange or pink pumpkin.
+    [/^haunted halloween .*enclosure kit/i, 'Haunted', sized(r => { const e = door(r.get(/^enclosure/i)), pc = color(r.get(/pumpkin/i));
+      if (!pc) return null;
+      const out = [enclosure(e), L('Ghost Hide'), L('Haunted Web Climb', [piece(e), 'Black']), L('Bat Ledge Set', ['Small', 'Black']), L('Pumpkin Ledge', [pc])];
+      out.push(/substrate/i.test(r.get(/floor type/i)) ? L('Substrate + Moss') : L('Checkered Floor', [fit(e), 'Black + White']));
+      out.push(L('Faux Plant', [], { qty: 2 }));
       return out.concat(addons(r)); })],
     [/^whimsical celestial bat/i, 'Celestial Bat', sized(r => LISTINGS['4598085197'](r))],
     [/^ufo glow-in-the-dark .*enclosure/i, 'Cosmic', sized(r => LISTINGS['4603780091'](r))],
@@ -278,6 +285,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v23 · Dec 16' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v24 · Dec 16' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
