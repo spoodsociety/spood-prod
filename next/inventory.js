@@ -80,7 +80,6 @@ function renderPanel() {
     ${it.vars.length > 1 ? `<div class="pvars" role="group" aria-label="Variation">${it.vars.map((x) => `<button type="button" data-v="${esc(x.id)}" aria-current="${x.id === v.id}">${esc(label(x))} · ${x.tracked ? x.stock + x.bins : "–"}</button>`).join("")}</div>` : ""}
     <div class="sub" style="text-align:center;font-weight:700">${esc(label(v))}${v.r.sku ? ` · <span class="mono">${esc(v.r.sku)}</span>` : ""}</div>
     ${!v.tracked ? `<div class="sub" style="text-align:center">This item isn't tracked, so it has no shelf count.</div>` : `
-    <div class="viewtabs" role="group" aria-label="What to record" style="align-self:center"><button type="button" data-pmode="count" aria-pressed="${panelMode === "count"}">Count the shelf</button><button type="button" data-pmode="adjust" aria-pressed="${panelMode === "adjust"}">Adjust</button></div>
     ${panelMode === "count" ? `<div class="big"><button type="button" data-pstep="-1" aria-label="One less">−</button><input id="pcount" inputmode="numeric" value="${v.val == null ? "" : v.val + v.bins}" aria-label="Count"><button type="button" data-pstep="1" aria-label="One more">+</button></div>
       <div class="sub" style="text-align:center">Saved count: <b class="mono">${v.stock + v.bins}</b>${edits.has(v.id) ? ` → <b class="mono">${v.val + v.bins}</b>` : ""}</div>
       <div class="psave"><button type="button" class="btn" id="psave" ${edits.has(v.id) && !saving ? "" : "disabled"}>${saving ? "Saving…" : edits.has(v.id) ? "Save count" : "No change"}</button>${edits.has(v.id) ? `<button type="button" class="btn ghost mini" id="pundo">Undo</button>` : ""}</div>`
@@ -271,7 +270,8 @@ function editItem(v) {
     catch (x) { err(db.errText(x)); q("#eDel").dataset.sure = ""; q("#eDel").textContent = "Remove item"; } };
 }
 
-export function open(id, pmode = "adjust") { mode = "shelf"; openV = id; panelMode = pmode; render(); const el = host && host.querySelector(`.tile[data-v="${CSS.escape(id)}"]`); if (el) el.scrollIntoView({ block: "center" }); }
+// The panel is the counter only for now (Frankie, Dec 17: "we just need the counter"). The Adjust form stays in the file, unreachable, until it is wanted again.
+export function open(id) { mode = "shelf"; openV = id; panelMode = "count"; render(); const el = host && host.querySelector(`.tile[data-v="${CSS.escape(id)}"]`); if (el) el.scrollIntoView({ block: "center" }); }
 
 export function init() {
   host = document.getElementById("invHost"); if (!host) return;

@@ -183,7 +183,8 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
 .nstat{border:0;cursor:pointer;font-family:inherit}.nstat:hover{filter:brightness(.95)}.nstat:disabled{cursor:progress}
 .nsthint{font:inherit;font-size:max(12px,.74rem);line-height:1.2;padding:2px 8px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--muted);cursor:pointer}
 .nsthint:hover{border-style:solid;color:var(--fg)}
-.nstatwrap{position:relative}.nstatrow>.nsthint{position:absolute;right:0;top:0;background:var(--n-card)}.nstatrow>.nsthint.warn{top:2px}
+/* the next-status hint sits at the right of the row and drops to its own line when the status and platform chips need the room; it never covers them (Dec 17) */
+.nstatwrap{position:relative}.nstatrow{align-self:stretch}.nstatrow>.nsthint{margin-left:auto;flex:none}
 .nsthint.warn{cursor:default;border:1.5px solid var(--warn);color:var(--warn);width:17px;height:17px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:max(12px,.68rem);line-height:1}
 .nsrc{display:flex;flex-direction:column;gap:4px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);font-size:.8rem}.nsrc.pending{border-color:var(--st-out);background:color-mix(in srgb,var(--st-out) 8%,transparent)}
 .nsrchead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.nsrchead .btn.mini{margin-left:auto}
