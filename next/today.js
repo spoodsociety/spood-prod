@@ -3,7 +3,7 @@
 // (orders.js `store`); the print plan is read with read_app_state, the same read Print Plan uses.
 // A "Needs you" row opens in place and lists what is behind it; the only other thing a button here does is switch to another tab.
 import * as db from "../supabase.js";
-import { esc, plural, isoDay, addDays, NO_DATE, fmtDay, cleanText, store, onChange, eff, lineKind, readyBy, isExpress, obPick, NSTAT, platColor, invRowOf, pressing, afterPress, toast } from "../orders.js";
+import { esc, plural, isoDay, addDays, NO_DATE, fmtDay, cleanText, store, onChange, eff, lineKind, readyBy, isExpress, BOLT, obPick, NSTAT, platColor, invRowOf, pressing, afterPress, toast } from "../orders.js";
 
 const KEY = "printplan2/main";
 const PRINTERS = [1, 2, 3, 4, 5, 6];
@@ -120,7 +120,7 @@ function shipRow(o, s, t) {
   const cur = obPick(o.status), late = readyBy(o) < t;
   const state = s.isReady ? "Ready to pack" : [s.toPrint ? s.toPrint + " to print" : "", s.printing ? s.printing + " printing" : ""].filter(Boolean).join(", ") || "Not ready";
   return `<div class="tship"><button type="button" class="tname" data-go="bins" data-arg="${esc(o.id)}">${esc(o.customer)}</button>
-    <span class="tplat">${(o.platform || []).map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}${isExpress(o) ? '<span class="np np-red">Express</span>' : ""}${late ? '<span class="np np-red">Overdue</span>' : ""}</span>
+    <span class="tplat">${(o.platform || []).map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}${isExpress(o) ? '<span class="np np-red">' + BOLT + 'Express</span>' : ""}${late ? '<span class="np np-red">Overdue</span>' : ""}</span>
     <span class="tprog"><span class="tbar"><i style="width:${s.total ? Math.round((s.ready / s.total) * 100) : 0}%"></i></span><span class="sub">${s.ready} of ${s.total}</span></span>
     <span class="tstat"><span class="np np-${NSTAT[cur] || "gray"}"><i></i>${esc(cur)}</span><span class="sub${s.isReady ? " tok" : ""}">${esc(state)}</span></span></div>`;
 }

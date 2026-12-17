@@ -1,7 +1,7 @@
 // Print Plan: pick a printer, add pieces to its plate, press Printing; then run batches and finalize. Line states save to order_lines (set_line_state);
 // the queue layout and settings save to app_state key printplan2/main (set_app_state).
 import * as db from "../supabase.js";
-import { $, esc, plural, isoDay, addDays, NO_DATE, store, onChange, load, alloc, owed, free, lineKind, lineSpec, isCustom, shipBy, readyBy, isExpress, rank, sizeLabel, sizeShow, doorShow, toast, confirmBox, reloadOrder, reloadInventory, cleanText, setErr, fmtSize, printSize, cardHtml, modal, openOrderForm, rowParts, pressing, afterPress, cat, platColor, binScrollbar } from "../orders.js";
+import { $, esc, plural, isoDay, addDays, NO_DATE, store, onChange, load, alloc, owed, free, lineKind, lineSpec, isCustom, shipBy, readyBy, isExpress, BOLT, rank, sizeLabel, sizeShow, doorShow, toast, confirmBox, reloadOrder, reloadInventory, cleanText, setErr, fmtSize, printSize, cardHtml, modal, openOrderForm, rowParts, pressing, afterPress, cat, platColor, binScrollbar } from "../orders.js";
 
 const KEY = "printplan2/main";
 const PRINTERS = [1, 2, 3, 4, 5, 6];
@@ -380,7 +380,7 @@ function viewNeeds(covered) {
   const cols = []; for (const o of orders) { let c = cols[cols.length - 1]; if (!c || c.k !== o.readyBy) { c = cols.find((x) => x.k === o.readyBy); if (!c) { c = { k: o.readyBy, list: [], pcs: 0 }; cols.push(c); } } c.list.push(o); c.pcs += o.rows.filter((x) => x.st === "print").length; }
   const colLab = (k) => (k === NO_DATE ? "No date" : new Date(k + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }));
   const card = (o) => { const toPrint = o.rows.filter((x) => x.st === "print").map((x) => x.p); const plats = o.o.platform || [];
-    return `<article class="ncard pqcard${toPrint.length ? "" : " rest"}"><div class="ncard-t"><button type="button" class="nedit" data-act="showOrder" data-piece="${esc(o.rows[0].p.id)}">${esc(o.customer)}</button>${o.express ? '<span class="np np-red">Express</span>' : ""}${toPrint.length ? `<span class="pqtime mono">${fmtHours(sum(toPrint, (p) => p.hours))}</span>` : ""}</div>
+    return `<article class="ncard pqcard${toPrint.length ? "" : " rest"}"><div class="ncard-t"><button type="button" class="nedit" data-act="showOrder" data-piece="${esc(o.rows[0].p.id)}">${esc(o.customer)}</button>${o.express ? '<span class="np np-red">' + BOLT + 'Express</span>' : ""}${toPrint.length ? `<span class="pqtime mono">${fmtHours(sum(toPrint, (p) => p.hours))}</span>` : ""}</div>
       <div class="nprop">${plats.map((x) => `<span class="np np-${platColor(x)}">${esc(x)}</span>`).join("")}${toPrint.length > 1 ? `<span class="allto">${addBtn(toPrint, { all: true, label: "all of " + o.customer + "'s pieces" })}</span>` : ""}</div>
       <div class="nlines">${o.rows.map(line).join("")}</div></article>`; };
   return `<div class="nscroll"><div></div></div><div class="nboard">${cols.map((c) => `<section class="ncol ${c.k < today ? "over" : c.k === today ? "today" : ""}"><header><span class="nday">${esc(colLab(c.k))}</span><span class="ncount">${c.pcs ? c.pcs + " to print" : "nothing to print"}</span>${c.k < today ? '<span class="np np-red">Overdue</span>' : c.k === today ? '<span class="np np-yellow">Today</span>' : c.k === addDays(today, 1) ? '<span class="np np-blue">Tomorrow</span>' : ""}</header><div class="ncards">${c.list.map(card).join("")}</div></section>`).join("")}</div>`;

@@ -1,7 +1,7 @@
 // Print Plan: pick a printer, add pieces to its plate, press Printing; then run batches and finalize. Line states save to order_lines (set_line_state);
 // the queue layout and settings save to app_state key printplan2/main (set_app_state).
 import * as db from "./supabase.js";
-import { $, esc, plural, isoDay, addDays, NO_DATE, store, onChange, load, alloc, owed, free, lineKind, lineSpec, isCustom, shipBy, readyBy, isExpress, rank, sizeLabel, sizeShow, doorShow, toast, confirmBox, reloadOrder, reloadInventory, cleanText, setErr, fmtSize, printSize, cardHtml, modal, openOrderForm, rowParts, pressing, afterPress, cat } from "./orders.js";
+import { $, esc, plural, isoDay, addDays, NO_DATE, store, onChange, load, alloc, owed, free, lineKind, lineSpec, isCustom, shipBy, readyBy, isExpress, BOLT, rank, sizeLabel, sizeShow, doorShow, toast, confirmBox, reloadOrder, reloadInventory, cleanText, setErr, fmtSize, printSize, cardHtml, modal, openOrderForm, rowParts, pressing, afterPress, cat } from "./orders.js";
 
 const KEY = "printplan2/main";
 const PRINTERS = [1, 2, 3, 4, 5, 6];
@@ -370,7 +370,7 @@ function viewNeeds(covered) {
     const due = dueLabel(o.readyBy); let dayHead = "";
     if (o.readyBy !== lastDay) { lastDay = o.readyBy; const d = perDay[o.readyBy]; const dt = o.readyBy < NO_DATE ? new Date(o.readyBy + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "No ship date"; dayHead = `<div class="dayhead"><b>${esc(dt)}</b>${/overdue|today|tomorrow/i.test(due.text) ? `<span class="pchip ${due.tone}">${esc(due.text.replace(/^due /, ""))}</span>` : ""}<span class="sub">${plural(d.n, "order")} · ${d.pcs} to print</span></div>`; }
     const toPrint = o.open.filter((p) => !shelf.has(p.id)); const allShelf = !toPrint.length && o.open.length > 0;
-    return dayHead + `<article class="order${allShelf ? " allshelf" : ""}"><div class="ohead"><div><h3>${esc(o.customer)}</h3><div class="chips"><span class="pchip">${esc(o.platform)}</span>${o.express ? '<span class="pchip express">Express</span>' : ""}${toPrint.length ? `<span class="sub mono">${fmtHours(sum(toPrint, (p) => p.hours))}</span>` : ""}</div></div>${toPrint.length > 1 ? addBtn(toPrint, { all: true, label: "all of " + o.customer + "'s pieces" }) : ""}</div>
+    return dayHead + `<article class="order${allShelf ? " allshelf" : ""}"><div class="ohead"><div><h3>${esc(o.customer)}</h3><div class="chips"><span class="pchip">${esc(o.platform)}</span>${o.express ? '<span class="pchip express">' + BOLT + 'Express</span>' : ""}${toPrint.length ? `<span class="sub mono">${fmtHours(sum(toPrint, (p) => p.hours))}</span>` : ""}</div></div>${toPrint.length > 1 ? addBtn(toPrint, { all: true, label: "all of " + o.customer + "'s pieces" }) : ""}</div>
       ${!o.open.length ? '<div class="shelfall">Everything left is printing.</div>' : allShelf ? '<div class="shelfall">All on the shelf.</div>' : ""}
       <div class="items">${o.open.map((p) => {
         if (shelf.has(p.id)) return `<div class="item onshelf"><span class="nm">${esc(p.name)}</span><span class="meta"><span>${esc(specText(p))}</span><span class="pnotes"><span class="shelfnote">On the shelf</span></span></span>${addBtn([p], { shelf: true, label: p.name })}</div>`;

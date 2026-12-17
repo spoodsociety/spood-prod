@@ -103,6 +103,7 @@ export async function reloadInventory(catalog = true) { if (catalog) cat.stale =
 
 /* ===================== order & line rules ===================== */
 export const isExpress = (o) => /express/i.test(o.ship_type || "");
+export const BOLT = '<svg class="xbolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.2L9 22l10-12h-6.4z"/></svg>';
 export const shipBy = (o) => o.ship_by || NO_DATE;
 // Bin View works to a ready-by date: one day ahead of ship by; an order shipping Monday is ready by Friday (Dec 6).
 export const readyBy = (o) => { if (!o.ship_by) return NO_DATE; const r = addDays(o.ship_by, -1); return new Date(r + "T12:00:00").getDay() === 0 ? addDays(r, -2) : r; };
@@ -445,7 +446,7 @@ export function cardHtml(o) {
   const pin = !!BIN.pinned[o.id]; const cardTag = orderTag(o);
   const err = store.errs["o:" + o.id] ? `<div class="err">${esc(store.errs["o:" + o.id])}</div>` : "";
   return `<article class="ncard" data-ob="${o.id}">
-    <div class="ncard-t"><button type="button" class="nedit" data-obedit="${o.id}" title="Edit the order">${esc(o.customer)}<span class="nedit-i" aria-hidden="true">✎</span></button>${custBadge(o.customer)}${isExpress(o) ? '<span class="np np-red">Express</span>' : ""}${det ? `<button type="button" class="ndetails" data-det="${o.id}" aria-expanded="${pin}" title="Hover to peek, click to keep open">details${pin ? " ▴" : " ▾"}</button>` : ""}<button type="button" class="ndup" data-obdup="${o.id}" title="Duplicate order" aria-label="Duplicate order for ${esc(o.customer)}">${DUP_IC}</button></div>
+    <div class="ncard-t"><button type="button" class="nedit" data-obedit="${o.id}" title="Edit the order">${esc(o.customer)}<span class="nedit-i" aria-hidden="true">✎</span></button>${custBadge(o.customer)}${isExpress(o) ? '<span class="np np-red">' + BOLT + 'Express</span>' : ""}${det ? `<button type="button" class="ndetails" data-det="${o.id}" aria-expanded="${pin}" title="Hover to peek, click to keep open">details${pin ? " ▴" : " ▾"}</button>` : ""}<button type="button" class="ndup" data-obdup="${o.id}" title="Duplicate order" aria-label="Duplicate order for ${esc(o.customer)}">${DUP_IC}</button></div>
     ${o.handle ? `<div class="nhandle">${esc(o.handle).split("\n").map((x) => x.trim()).filter(Boolean).join(" · ")}</div>` : ""}
     ${det ? `<div class="ndet${pin ? " pinned" : ""}">${det}</div>` : ""}
     <div class="nprop nstatwrap"><div class="nstatrow"><button type="button" class="np np-${NSTAT[cur] || "gray"} nstat" data-stopen="${o.id}" aria-haspopup="menu" aria-expanded="${BIN.stOpen === o.id}" ${busy ? "disabled" : ""} title="Change order status"><i></i>${esc(cur)}${busy ? " · saving…" : " ▾"}</button>${plats.map((p) => `<span class="np np-${platColor(p)}">${esc(p)}</span>`).join("")}${cardTag ? `<span class="np np-purple">${esc(cardTag)}</span>` : ""}
