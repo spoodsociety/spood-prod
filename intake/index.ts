@@ -26,7 +26,7 @@ async function rules(): Promise<Any> {
 }
 
 function mapSale(R: Any, s: Any) {
-  const lines: Any[] = [], problems: string[] = [], said: string[] = [], colls: string[] = [];
+  const lines: Any[] = [], problems: string[] = [], said: string[] = [], colls: string[] = [], checks: string[] = [];
   const items = Array.isArray(s.items) ? s.items : [];
   items.forEach((it: Any, i: number) => {
     const title = String(R.decode(it.title ?? "")).slice(0, 90);
@@ -35,17 +35,22 @@ function mapSale(R: Any, s: Any) {
     const c = R.collection(tx); if (c && !colls.includes(c)) colls.push(c);
     for (const l of R.readItem(tx)) {
       if (l.flag === "norule" || l.flag === "owner") problems.push(`Item ${i + 1} (${title.slice(0, 60)}): ${l.why}`);
+      // What the rule could not line up with the sale's own details goes on the order as a flag (Frankie, Dec 17).
+      for (const c of (Array.isArray(l.check) ? l.check : [])) checks.push((items.length > 1 ? `Item ${i + 1}: ` : "") + String(c).slice(0, 160));
       const note = [l.note, l.flag === "guess" ? "Not confirmed: " + l.why : ""].filter(Boolean).join(" · ");
       lines.push({ qty: l.qty, text: l.text, note: note || null, item_no: i + 1 });
     }
+    if (it.personalization && String(it.personalization).trim()) checks.push((items.length > 1 ? `Item ${i + 1}: ` : "") + "Buyer typed: " + String(R.decode(it.personalization)).trim().slice(0, 160));
   });
+  if (s.note && String(s.note).trim()) checks.push("Buyer left a note");
   if (!items.length) problems.push("The sale has no items");
   const order = {
     customer: s.buyer ?? "", order_date: s.order_date ?? "", ship_by: s.ship_by ?? "", state: s.state ?? "",
     ship_type: /express|priority|expedit/i.test(s.shipping ?? "") ? "Express" : "Standard",
     notes: said.join("\n"), summary: s.note ?? "", collections: colls, lines, rules: R.VERSION,
+    important: checks.length ? checks.map((c) => "Check: " + c).join("\n") : null,
   };
-  return { order, problems };
+  return { order, problems, checks };
 }
 
 const who = (s: Any) => ({ platform: s.platform, number: s.number, buyer: s.buyer });
@@ -62,11 +67,11 @@ async function run(dry: boolean) {
       if (!dry) await db.rpc("intake_set_problems", { p_source_id: s.id, p_problems: m.problems });
       out.left.push({ ...who(s), why: m.problems }); continue;
     }
-    if (dry) { out.created.push({ ...who(s), lines: m.order.lines, collections: m.order.collections, ship_type: m.order.ship_type }); continue; }
+    if (dry) { out.created.push({ ...who(s), lines: m.order.lines, collections: m.order.collections, ship_type: m.order.ship_type, checks: m.checks }); continue; }
     const r = await db.rpc("intake_create_order", { p_source_id: s.id, p_order: m.order, p_by: "nightly" });
     if (r.error) out.left.push({ ...who(s), why: [r.error.message] });
     else if (!r.data?.ok) out.left.push({ ...who(s), why: [r.data?.problem ?? r.data?.skipped ?? "not created"] });
-    else out.created.push({ ...who(s), order_id: r.data.order_id, lines: m.order.lines.length, buyer_note: !!s.note, not_confirmed: m.order.lines.filter((l: Any) => /Not confirmed/.test(l.note ?? "")).length });
+    else out.created.push({ ...who(s), order_id: r.data.order_id, lines: m.order.lines.length, buyer_note: !!s.note, checks: m.checks, not_confirmed: m.order.lines.filter((l: Any) => /Not confirmed/.test(l.note ?? "")).length });
   }
   if (!dry) { const lg = await db.rpc("intake_log", { p_kind: "intake_run", p_data: out }); if (lg.error) out.log_error = lg.error.message; }
   return out;

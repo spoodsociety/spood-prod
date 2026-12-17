@@ -15,14 +15,20 @@
   const show = l => l.name + (l.attrs.length ? ' (' + l.attrs.join(', ') + ')' : '');
 
   function reader(tx) {
-    const opts = (tx.o || []).map(([n, v]) => [decode(n), decode(v)]);
-    const get = re => { const f = opts.find(([n]) => re.test(n)); return f ? f[1] : ''; };
-    return { opts, get };
+    const opts = (tx.o || []).map(([n, v]) => [decode(n).replace(/^_+/, ''), decode(v)]); // Shopify hides option names behind a leading underscore
+    // Every option a rule reads is remembered, so an option no rule read can be flagged on the order (Frankie, Dec 17).
+    const used = new Set();
+    const get = re => { const f = opts.find(([n]) => re.test(n)); if (f) used.add(f[0]); return f ? f[1] : ''; };
+    const use = n => used.add(n);
+    const unused = () => opts.filter(([n, v]) => !used.has(n) && !/^tpo_/i.test(n) && String(v).trim() !== '');
+    return { opts, get, use, unused };
   }
   const isNo = v => !v || /^no\b/i.test(v);
 
   // Door and size menu ("Enclosure Type" on some listings, "Enclosure Size" on others).
+  let CHECKS = []; // what the rule could not line up with the sale's own details, for the item being read
   function door(v) {
+    if (v && !/small|large|4\s*["”]?\s*x\s*4|6\s*["”]?\s*x\s*6|8\s*["”]?\s*x\s*8/i.test(v)) CHECKS.push('Enclosure size not recognized: ' + v);
     const large = /large|6["”\s]*x\s*6/i.test(v); // Shopify writes 6x6x10 or 6"x6"x10"
     const d = /magnet/i.test(v) ? 'magnetic' : /latch/i.test(v) ? 'latch' : '';
     return { large, d, stated: !!d || large };
@@ -51,7 +57,9 @@
   function addons(r, coll) {
     const out = [];
     for (const [n, v] of r.opts) {
-      if (!/add-?on|starter kit/i.test(n) || isNo(v)) continue;
+      if (!/add-?on|starter kit/i.test(n)) continue;
+      r.use(n); if (isNo(v)) continue;
+      if (!/kit|^yes|hides?|bowl/i.test(v)) CHECKS.push('Add-on not recognized: ' + v);
       if (/kit|^yes/i.test(v)) out.push(L('Starter Kit', [], { addon: 1 }));
       const h = v.match(/(\d+)\s+(silk\s+)?hides?/i);
       if (h) out.push(L('Silk Cocoon Hide', [], Object.assign({ addon: 1, qty: +h[1] }, +h[1] > 1 ? { flag: 'guess', why: 'No entered example of this add-on yet' } : null)));
@@ -259,7 +267,12 @@
   // One sale item -> lines. tx = {t: title, l: Etsy listing id (none on Shopify), q: quantity, o: [[name, value], ...]}
   function readItem(tx) {
     const sh = shopify(tx), fn = LISTINGS[String(tx.l)] || (sh && sh[2]), r = reader(tx);
+    CHECKS = [];
     let lines = fn ? fn(r) : null;
+    if (lines && lines.length) {
+      const check = CHECKS.concat(r.unused().map(([n, v]) => 'Option not read: ' + n + ': ' + v));
+      if (check.length) lines[0] = Object.assign({}, lines[0], { check });
+    }
     if (!lines) lines = [L(decode(tx.t).split('|')[0].trim() || 'Sale item', [], { flag: fn ? 'owner' : 'norule', why: fn ? 'The order has no options to read (size or colors)' : 'No rule for this listing yet', note: r.opts.map(o => o[0] + ': ' + o[1]).join(' · ') })];
     const q = +tx.q || 1;
     return lines.map(l => Object.assign(l, { qty: l.qty * q, text: show(l) }));
@@ -285,6 +298,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v24 · Dec 16' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v25 · Dec 17' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
