@@ -5,7 +5,9 @@
   const COLORS = {
     'sakura pink (matte)': 'Light Pink', 'glow-in-the-dark': 'GITD Green', 'glow green': 'GITD Green',
     'grape jelly': 'Translucent Purple', 'grape jelly translucent': 'Translucent Purple',
-    'sunshine yellow': 'Sunshine Yellow (Matte)', 'pink (pictured)': 'Pink', 'cherry red': 'Red'
+    'sunshine yellow': 'Sunshine Yellow (Matte)', 'pink (pictured)': 'Pink', 'cherry red': 'Red',
+    // Shopify wordings. White/Black on a coffin is the Oreo Marble coffin (Frankie, Dec 12).
+    'glow-in-the-dark green': 'GITD Green', 'glow in the dark green': 'GITD Green', 'white/black': 'Oreo Marble'
   };
   const decode = s => String(s == null ? '' : s).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
   const color = v => { const d = decode(v); return COLORS[d.toLowerCase()] || d; };
@@ -21,7 +23,7 @@
 
   // Door and size menu ("Enclosure Type" on some listings, "Enclosure Size" on others).
   function door(v) {
-    const large = /large|6\s*x\s*6/i.test(v);
+    const large = /large|6["”\s]*x\s*6/i.test(v); // Shopify writes 6x6x10 or 6"x6"x10"
     const d = /magnet/i.test(v) ? 'magnetic' : /latch/i.test(v) ? 'latch' : '';
     return { large, d, stated: !!d || large };
   }
@@ -32,13 +34,16 @@
   const piece = e => e.large ? 'Large' : 'Small';
 
   function climb(r) {
-    const v = r.get(/^wall climb/i);
+    const v = r.get(/^(wall climb|climbing wall\s*\(?size)/i); // Etsy "Wall Climb (Sizes)"; Shopify "Wall Climb Size", "Climbing Wall Size", "Climbing Wall (Size)"
     const c = r.get(/custom wall climb size/i);
     if (/custom/i.test(v)) return { size: 'Custom', note: c };
     return { size: /large/i.test(v) ? 'Large' : 'Small', note: '' };
   }
   function floorSize(r) {
     const v = r.get(/^enclosure size/i), m = r.get(/measurements/i);
+    // Shopify floors have only a typed measurement; "SpoodSociety Small" or "4x4x8" typed there means the Small enclosure, not a custom size
+    if (!v && /spoodsociety\s+small|^\s*4\s*x\s*4\s*x\s*8/i.test(m)) return { size: 'Latch, Small', note: /^\s*(spoodsociety\s+small(\s+enclosure)?|4\s*x\s*4\s*x\s*8)\s*$/i.test(m) ? '' : m };
+    if (!v && /spoodsociety\s+large|^\s*6\s*x\s*6\s*x\s*10/i.test(m)) return { size: 'Large', note: /^\s*(spoodsociety\s+large(\s+enclosure)?|6\s*x\s*6\s*x\s*10)\s*$/i.test(m) ? '' : m };
     if (/custom/i.test(v) || m) return { size: 'Custom', note: m };
     return { size: /large/i.test(v) ? 'Large' : 'Latch, Small', note: '' };
   }
@@ -78,7 +83,7 @@
     '4547791011': r => { const c = climb(r); return [L('Cosmic Wall Climb', [c.size, color(r.get(/climbing wall color/i))], { note: c.note })]; },
     '4547783368': r => { const c = climb(r); return [L('Galaxy Wall Climb', [c.size, color(r.get(/color options/i))], { note: c.note })]; },
     '4550724977': floorListing('Checkered Floor', /^color 1/i, /^color 2/i),
-    '4581048675': floorListing('Heart Web Floor', /spiderweb color/i, /background color/i),
+    '4581048675': floorListing('Heart Web Floor', /spider ?web color/i, /background color/i),
     '4581274479': floorListing('Starburst Floor', /starbursts? color/i, /background color/i) /* listing order: design color, then background (Frankie, Dec 13) */,
     '4580056783': floorListing('Moon + Star Floor', /moon \+ star color/i, /background color/i),
     '4580612160': r => r.get(/^color 1/i) ? floorListing('Checkered Wavy Floor', /^color 1/i, /^color 2/i)(r).map(l => Object.assign(l, G('From one entry in Production: Color 1 and Color 2 on this listing were entered as a Checkered Wavy Floor'))) : floorListing('Moon + Star Floor', /moon \+ star color/i, /background color/i)(r),
@@ -164,14 +169,14 @@
       L('Stocking Hide - Advent', ['Mint Green']), L('Mini Branch Perch', ['Mocha']), L('Mushroom Hide', ['Small', 'Pink']),
       L('Faux Plant')], // the Day 10 hanging plant is a line, made by hand (Frankie, Dec 16)
     // No entered example yet: read from the listing's own words.
-    '4586087735': r => [L('Bat Ledge Set', ['Small', color(r.get(/bat color/i))], G())],
+    '4586087735': r => [L('Bat Ledge Set', ['Small', color(r.get(/bat (ledge )?color/i))], G())],
     '4608667693': r => [L('Mushroom Ledge', [[color(r.get(/top color/i)), color(r.get(/stem color/i))].filter(Boolean).join(' + ')], G())],
     '4552502185': r => { const c = climb(r); return [L('Haunted Web Climb', [c.size, 'Black'], { note: c.note })]; }, // "4552502185 is for a haunted climb" (Frankie, Dec 16)
     '4568208787': r => [L('Yeti Hide', ['Small', color(r.get(/hide color/i))], G())],
     '4609347440': single('Snow Window Ledge', ['Small'], G()),
     '4609335147': single('Fireplace Ledge', ['Small'], G()),
     '4547797938': single('Cathedral Window Ledge', ['Small', 'Black'], G()),
-    '4563324981': r => [L('Cauldron Hide', [color(r.get(/potion color/i))], G('From one entry in Production'))],
+    '4563324981': r => [L('Cauldron Hide', [color(r.get(/(potion|cauldron hide) color/i))], G('From one entry in Production'))],
     '4634875605': r => [L('Mushroom Hide', ['Small', color(r.get(/top color/i))], G('From one entry in Production'))]
   };
 
@@ -184,7 +189,39 @@
       return [enclosure(e), L('Hanging Acorn Hide'), L('Woodland Tree Climb', [piece(e)]), L('Mushroom Ledge', ['Red + White'], { qty: 2 }), L('Branch Climb', [piece(e), 'Mocha']),
         L('Woodland Background Insert', [fit(e)]), L('Woodland Floor Wrap', [fit(e)]), L('Squirrel Figure Set', ['Dove Grey']), L('Substrate + Moss')].concat(addons(r, 'woodland')); })],
     [/^bigfoot .*enclosure kit/i, 'Bigfoot', sized(r => LISTINGS['4621439265'](r))],
-    [/advent calendar/i, 'Advent Calendar', r => LISTINGS['4611362565'](r)]
+    [/advent calendar/i, 'Advent Calendar', r => LISTINGS['4611362565'](r)],
+    // The rest reuse the rule of the same product on Etsy (pieces confirmed there); only the option names differ. Added Dec 16 from the
+    // Shopify orders since October and Kristen's notes on how they were entered. A product not listed here has no rule and waits in the box:
+    // Woodland Whimsy kit (old or new set?), Woodland accessory kit (its listing includes a floor), Gothic and Haunted enclosure kits,
+    // Galaxy set, terrain floor, gift items.
+    [/^whimsical celestial bat/i, 'Celestial Bat', sized(r => LISTINGS['4598085197'](r))],
+    [/^ufo glow-in-the-dark .*enclosure/i, 'Cosmic', sized(r => LISTINGS['4603780091'](r))],
+    [/^cosmic encounter .*ufo .*enclosure\s*$/i, 'Cosmic', sized(r => LISTINGS['4549184286'](r))],
+    [/^snow monster .*enclosure kit/i, 'Yeti', sized(r => LISTINGS['4572357506'](r))],
+    [/^cozy christmas .*enclosure kit/i, 'Christmas', sized(r => LISTINGS['4580016174'](r))],
+    [/^pretty little crypt gothic .*accessory set/i, 'Gothic', r => LISTINGS['4545928285'](r)],
+    [/^haunted jumping spider enclosure (decor|accessory) set/i, 'Haunted', r => LISTINGS['4549278976'](r)],
+    [/^abominable adventure/i, 'Yeti', r => LISTINGS['4566386113'](r)],
+    [/^cosmic encounter jumping spider enclosure (decor|accessory) set/i, 'Cosmic', r => r.get(/ufo hide/i) ? LISTINGS['4544043767'](r) : null],
+    [/^christmas jumping spider enclosure accessory set/i, 'Christmas', r => LISTINGS['4579159503'](r)],
+    [/^jumping spider magnetic space themed ledges/i, 'Cosmic', r => [L('Cosmic Cloud Ledge', ['Small', color(r.get(/^cloud ledge/i))], G('From entries in Production')), L('Cosmic Space Rock', ['Small', color(r.get(/space rock ledge/i))], G('From entries in Production'))]],
+    [/^cosmic climbing wall/i, 'Cosmic', r => LISTINGS['4547791011'](r)],
+    [/^jumping spider magnetic ufo hide/i, 'Cosmic', r => LISTINGS['4547759093'](r)],
+    [/^jumping spider magnetic moon hide/i, 'Galaxy', r => r.get(/moon color/i) ? LISTINGS['4547226088'](r) : null],
+    [/^jumping spider magnetic ghost hide/i, 'Haunted', r => LISTINGS['4552496316'](r)],
+    [/^jumping spider bat ledges/i, 'Haunted', r => LISTINGS['4586087735'](r)],
+    [/^jumping spider magnetic cauldron hide/i, 'Haunted', r => r.get(/cauldron hide color/i) ? LISTINGS['4563324981'](r) : null],
+    [/^jumping spider spiderweb climbing wall/i, 'Haunted', r => LISTINGS['4552502185'](r)],
+    [/^jumping spider gothic cathedral window ledge/i, 'Gothic', r => LISTINGS['4547797938'](r)],
+    [/^christmas stocking hide/i, 'Christmas', r => LISTINGS['4609320626'](r)],
+    [/^christmas tree climbing wall/i, 'Christmas', r => LISTINGS['4609338742'](r)],
+    [/^fireplace ledge/i, 'Christmas', r => LISTINGS['4609335147'](r)],
+    [/^snow window ledge/i, 'Christmas', r => LISTINGS['4609347440'](r)],
+    [/^natural jumping spider starter kit/i, 'Natural', r => LISTINGS['4547201464'](r)],
+    [/floor insert - checkered\s*$/i, '', r => LISTINGS['4550724977'](r)],
+    [/floor insert - heart-shaped spiderweb/i, '', r => LISTINGS['4581048675'](r)],
+    [/floor insert - starburst tile/i, '', r => LISTINGS['4581274479'](r)],
+    [/floor insert - moon \+ stars/i, '', r => LISTINGS['4580056783'](r)]
   ];
   const shopify = tx => tx.l ? null : SHOPIFY.find(x => x[0].test(decode(tx.t))) || null;
   const COLL = {
@@ -202,7 +239,7 @@
   function readItem(tx) {
     const sh = shopify(tx), fn = LISTINGS[String(tx.l)] || (sh && sh[2]), r = reader(tx);
     let lines = fn ? fn(r) : null;
-    if (!lines) lines = [L(decode(tx.t).split('|')[0].trim() || 'Sale item', [], { flag: fn ? 'owner' : 'norule', why: fn ? 'No enclosure size on the order' : 'No rule for this listing yet', note: r.opts.map(o => o[0] + ': ' + o[1]).join(' · ') })];
+    if (!lines) lines = [L(decode(tx.t).split('|')[0].trim() || 'Sale item', [], { flag: fn ? 'owner' : 'norule', why: fn ? 'The order has no options to read (size or colors)' : 'No rule for this listing yet', note: r.opts.map(o => o[0] + ': ' + o[1]).join(' · ') })];
     const q = +tx.q || 1;
     return lines.map(l => Object.assign(l, { qty: l.qty * q, text: show(l) }));
   }
@@ -227,6 +264,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v21 · Dec 16' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v22 · Dec 16' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
