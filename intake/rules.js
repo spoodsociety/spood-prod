@@ -1,0 +1,232 @@
+// Etsy sale -> Production lines. Read-only test rules, v1 (Dec 8, 2026).
+// Every rule here comes from a trusted entry in Production or from an owner's stated rule.
+// flag kinds: owner = an owner decides, guess = no entered example yet, norule = nothing written for it.
+(function (root) {
+  const COLORS = {
+    'sakura pink (matte)': 'Light Pink', 'glow-in-the-dark': 'GITD Green', 'glow green': 'GITD Green',
+    'grape jelly': 'Translucent Purple', 'grape jelly translucent': 'Translucent Purple',
+    'sunshine yellow': 'Sunshine Yellow (Matte)', 'pink (pictured)': 'Pink', 'cherry red': 'Red'
+  };
+  const decode = s => String(s == null ? '' : s).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+  const color = v => { const d = decode(v); return COLORS[d.toLowerCase()] || d; };
+  const L = (name, attrs, extra) => Object.assign({ name, attrs: (attrs || []).filter(Boolean), qty: 1 }, extra || {});
+  const show = l => l.name + (l.attrs.length ? ' (' + l.attrs.join(', ') + ')' : '');
+
+  function reader(tx) {
+    const opts = (tx.o || []).map(([n, v]) => [decode(n), decode(v)]);
+    const get = re => { const f = opts.find(([n]) => re.test(n)); return f ? f[1] : ''; };
+    return { opts, get };
+  }
+  const isNo = v => !v || /^no\b/i.test(v);
+
+  // Door and size menu ("Enclosure Type" on some listings, "Enclosure Size" on others).
+  function door(v) {
+    const large = /large|6\s*x\s*6/i.test(v);
+    const d = /magnet/i.test(v) ? 'magnetic' : /latch/i.test(v) ? 'latch' : '';
+    return { large, d, stated: !!d || large };
+  }
+  // A sale from before the listing had a door menu says only a size: default to latch (Frankie, Dec 9).
+  const enclosure = e => L('Enclosure', e.large ? ['Large'] : e.d === 'magnetic' ? ['Small', 'Magnetic'] : ['Small']);
+  // Pieces sized to the enclosure door follow the enclosure (Dec 5).
+  const fit = e => e.large ? 'Large' : e.d === 'magnetic' ? 'Magnetic, Small' : 'Latch, Small';
+  const piece = e => e.large ? 'Large' : 'Small';
+
+  function climb(r) {
+    const v = r.get(/^wall climb/i);
+    const c = r.get(/custom wall climb size/i);
+    if (/custom/i.test(v)) return { size: 'Custom', note: c };
+    return { size: /large/i.test(v) ? 'Large' : 'Small', note: '' };
+  }
+  function floorSize(r) {
+    const v = r.get(/^enclosure size/i), m = r.get(/measurements/i);
+    if (/custom/i.test(v) || m) return { size: 'Custom', note: m };
+    return { size: /large/i.test(v) ? 'Large' : 'Latch, Small', note: '' };
+  }
+  const BOWL = { woodland: 'Sage Green', bigfoot: 'Sage Green', cosmic: 'Taro Purple', celestial: 'Taro Purple' };
+  function addons(r, coll) {
+    const out = [];
+    for (const [n, v] of r.opts) {
+      if (!/add-?on|starter kit/i.test(n) || isNo(v)) continue;
+      if (/kit|^yes/i.test(v)) out.push(L('Starter Kit', [], { addon: 1 }));
+      const h = v.match(/(\d+)\s+(silk\s+)?hides?/i);
+      if (h) out.push(L('Silk Cocoon Hide', [], Object.assign({ addon: 1, qty: +h[1] }, +h[1] > 1 ? { flag: 'guess', why: 'No entered example of this add-on yet' } : null)));
+      if (/bowl/i.test(v)) out.push(L('Bowl Feeder', ['Small', BOWL[coll] || 'White'], { addon: 1 }));
+    }
+    return out;
+  }
+  const G = why => ({ flag: 'guess', why: why || 'No entered example yet' });
+  const O = why => ({ flag: 'owner', why });
+
+  const floorListing = (name, c1, c2) => r => { const f = floorSize(r); return [L(name, [f.size, [color(r.get(c1)), color(r.get(c2))].filter(Boolean).join(' + ')], { note: f.note })]; };
+  const single = (name, attrs, extra) => () => [L(name, attrs, extra)];
+
+  // A listing titled "Enclosure Accessories" is not a full enclosure: its rule adds a floor, a floor wrap or a background only when that listing itself says it includes one (Frankie, Dec 16). None of the seven does.
+  const LISTINGS = {
+    '4588577299': r => { // Silk Cocoon Hide
+      const three = /3/.test(r.get(/^quantity/i));
+      return [L('Silk Cocoon Hide', [], { note: r.get(/magnet placement/i), qty: three ? 3 : 1 })]; // Set of 3 is 3 hides (Frankie, Dec 8)
+    },
+    '4548679881': r => [L('Mystery Bundle', [], { note: r.opts.map(o => o[1]).join(' · ') })], // made by hand from blemish batches, not inventoried (Frankie, Dec 8)
+    '4547226088': r => [L('Moon Hide', [/sling/i.test(r.get(/moon size/i)) ? 'Sling Size' : 'Small', color(r.get(/moon color/i))])],
+    '4547759093': r => [L('UFO Hide', [/sling/i.test(r.get(/ufo hide size/i)) ? 'Sling Size' : 'Small', color(r.get(/ufo hide color/i))])],
+    '4547201464': single('Starter Kit'),
+    '4552496316': single('Ghost Hide'),
+    '4609320626': single('Stocking Hide', ['Small']),
+    '4609338742': r => { const c = climb(r); return [L('Christmas Tree Climb', [c.size], { note: c.note })]; },
+    '4580787812': r => [L('Seashell Hide', ['Small', color(r.get(/shell color/i))], { note: r.get(/magnet placement/i) })],
+    '4547785619': r => [L('Puffy Cloud Ledge Set', ['Small', color(r.get(/cloud color/i))])],
+    '4547791011': r => { const c = climb(r); return [L('Cosmic Wall Climb', [c.size, color(r.get(/climbing wall color/i))], { note: c.note })]; },
+    '4547783368': r => { const c = climb(r); return [L('Galaxy Wall Climb', [c.size, color(r.get(/color options/i))], { note: c.note })]; },
+    '4550724977': floorListing('Checkered Floor', /^color 1/i, /^color 2/i),
+    '4581048675': floorListing('Heart Web Floor', /spiderweb color/i, /background color/i),
+    '4581274479': floorListing('Starburst Floor', /starbursts? color/i, /background color/i) /* listing order: design color, then background (Frankie, Dec 13) */,
+    '4580056783': floorListing('Moon + Star Floor', /moon \+ star color/i, /background color/i),
+    '4580612160': r => r.get(/^color 1/i) ? floorListing('Checkered Wavy Floor', /^color 1/i, /^color 2/i)(r).map(l => Object.assign(l, G('From one entry in Production: Color 1 and Color 2 on this listing were entered as a Checkered Wavy Floor'))) : floorListing('Moon + Star Floor', /moon \+ star color/i, /background color/i)(r),
+    '4582719331': r => { const f = floorSize(r); return /snow/i.test(r.get(/terrain/i)) ? [L('Snow Floor', [f.size, 'White'], { note: f.note })] : /sand/i.test(r.get(/terrain/i)) ? [L('Sandy Floor', [f.size, 'Bone White'], Object.assign({ note: f.note }, G('From one entry in Production')))] : null; },
+    '4579159503': r => { const c = climb(r); return [L('Stocking Hide', ['Small']), L('Christmas Tree Climb', [c.size], { note: c.note }), L('Fireplace Ledge', ['Small']), L('Snow Window Ledge', ['Small'])].concat(addons(r)); },
+    '4555407223': r => { const c = climb(r); return [L('Acorn Hide'), L('Mushroom Ledge', ['Red + White']), L('Log Ledge Set', ['Small', 'Coffee Brown']), L('Branch Climb', [c.size, 'Coffee Brown'], { note: c.note })].concat(addons(r, 'woodland')); }, // Coffee Brown applies to the accessory set too (Frankie, Dec 9)
+    '4549278976': r => { const c = climb(r); return [L('Ghost Hide'), L('Bat Ledge Set', ['Small', 'Black']), L('Haunted Web Climb', [c.size, 'Black'], { note: c.note })].concat(addons(r)); },
+    '4545928285': r => { const c = climb(r); return [L('Coffin Hide', [color(r.get(/coffin color/i))]), L('Cathedral Window Ledge', ['Small', 'Black']), L('Gothic Web Climb', [c.size, 'Black'], { note: c.note })].concat(addons(r)); },
+    '4541733966': r => { const c = climb(r); return [L('Moon Hide', ['Small', color(r.get(/^moon hide/i))]), L('Galaxy Wall Climb', [c.size, color(r.get(/^climbing wall/i))], { note: c.note }), L('Puffy Cloud Ledge Set', ['Small', 'White'])].concat(addons(r)); },
+    '4566386113': r => { const c = climb(r); return [L('Yeti Hide', ['Small', color(r.get(/hide color/i))]), L('Snow Ledge Set', ['Small', 'White']), L('Mountain Climb', [c.size], { note: c.note })].concat(addons(r)); },
+    '4544043767': r => { // UFO accessory set
+      const c = climb(r), out = [];
+      out.push(L('UFO Hide', [/sling/i.test(r.get(/ufo hide size/i)) ? 'Sling Size' : 'Small', color(r.get(/^ufo hide( color)?$/i))]));
+      out.push(L('Cosmic Wall Climb', [c.size, color(r.get(/climbing wall/i))], { note: c.note }));
+      if (!isNo(r.get(/^cloud ledge/i))) out.push(L('Cosmic Cloud Ledge', ['Small', color(r.get(/^cloud ledge/i))]));
+      if (!isNo(r.get(/space rock ledge/i))) out.push(L('Cosmic Space Rock', ['Small', color(r.get(/space rock ledge/i))]));
+      return out.concat(addons(r, 'cosmic'));
+    },
+    '4603780091': r => { // UFO Glow-in-the-Dark enclosure: fixed colors (Nov 24)
+      const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
+      const out = [enclosure(e), L('Cosmic Background Insert', [fit(e)]), L('UFO Hide', ['Small', 'Stardust Purple']), L('Cosmic Wall Climb', [piece(e), 'GITD Green']),
+        L('Cosmic Cloud Ledge', ['Small', 'White Silk']), L('Cosmic Space Rock', ['Small', 'Space Grey'])];
+      if (sub) out.push(L('Space Rock Wrap (for Substrate)', [fit(e), 'Space Grey']), L('Substrate + Moss'));
+      else out.push(L('Checkered Wavy Floor', [fit(e), 'Lavender + GITD Green']), L('Space Rock Wrap (for Floor)', [fit(e), 'Space Grey']));
+      return out.concat(addons(r, 'cosmic'));
+    },
+    '4549184286': r => { // UFO enclosure, buyer picks colors
+      const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i)), ufo = color(r.get(/ufo hide/i));
+      // No background panel and no floor wrap on this listing; it includes two faux plants (Frankie, Dec 9).
+      const out = [enclosure(e), L('UFO Hide', ['Small', ufo]), L('Cosmic Wall Climb', [piece(e), color(r.get(/climbing wall/i))]), L('Faux Plant', [], { qty: 2 })];
+      if (!isNo(r.get(/^cloud ledge/i))) out.push(L('Cosmic Cloud Ledge', ['Small', color(r.get(/^cloud ledge/i))]));
+      if (!isNo(r.get(/space rock ledge/i))) out.push(L('Cosmic Space Rock', ['Small', color(r.get(/space rock ledge/i))]));
+      if (!sub) out.push(L('Checkered Wavy Floor', [fit(e), ufo + ' + GITD Green'], O('Floor colors: one entry used the UFO color + GITD Green; the Nov 20 rule says Lavender + GITD Green')));
+      else out.push(L('Substrate + Moss'));
+      return out.concat(addons(r, 'cosmic'));
+    },
+    '4598085197': r => { // Whimsical Celestial enclosure
+      const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
+      const out = [enclosure(e), L('Celestial Back Panel Insert', [fit(e)]), L('Celestial Cloud Hide', ['Small']), L('Celestial Cloud Ledge Set', ['Small']), L('Celestial Tree', ['Small'])];
+      if (sub) out.push(L('Celestial Cloud Wrap (Substrate)', [fit(e)]), L('Substrate + Moss'));
+      else out.push(L('Celestial Floor Insert', [fit(e)]), L('Celestial Cloud Wrap (Floor)', [fit(e)]));
+      // Every Celestial enclosure ships with both bats: sitting goes on the cloud hide, sleeping on the cloud ledge (Frankie, Dec 8).
+      out.push(L('Celestial Bat Figure Sitting', ['Small']), L('Celestial Bat Figure Sleeping', ['Small']));
+      return out.concat(addons(r, 'celestial'));
+    },
+    '4572357506': r => { // Snow Monster enclosure
+      const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
+      // The listing includes 1 magnetic background (Frankie, Dec 9, and the listing description). Its color follows the Yeti's (Dec 1).
+      const yc = color(r.get(/hide color/i));
+      const out = [enclosure(e), L('Yeti Hide', ['Small', yc]), L('Snow Ledge Set', ['Small', 'White']), L('Mountain Climb', [piece(e)]), L('Yeti Background Insert', [fit(e), yc])];
+      out.push(sub ? L('Substrate + Moss') : L('Snow Floor', [fit(e), 'White']));
+      // A Snow Monster enclosure always needs the wrap (Frankie, Dec 16). Its color follows the Yeti's (Dec 1); Taro Purple when none is given (Dec 14).
+      out.push(L('Yeti Snow Floor Wrap', [fit(e), yc || 'Taro Purple']));
+      return out.concat(addons(r));
+    },
+    '4580016174': r => { // Christmas enclosure, from the listing description, confirmed by Frankie Dec 9
+      const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
+      const out = [enclosure(e), L('Stocking Hide', ['Small']), L('Christmas Tree Climb', [piece(e)]), L('Snow Window Ledge', ['Small']), L('Fireplace Ledge', ['Small'])];
+      out.push(sub ? L('Substrate + Moss') : L('Checkered Floor', [fit(e), 'White + Red'])); // white base, red top; plain White, not White Silk, unless specified (Frankie, Dec 9)
+      out.push(L('Faux Plant')); // the mistletoe is entered as a faux plant (Frankie, Dec 9)
+      return out.concat(addons(r));
+    },
+    '4556836183': r => { // Woodland enclosure, from the listing description and Frankie, Dec 9
+      const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
+      // Branch climb defaults to Coffee Brown and the log ledge set matches it.
+      const out = [enclosure(e), L('Acorn Hide'), L('Branch Climb', [piece(e), 'Coffee Brown']), L('Log Ledge Set', ['Small', 'Coffee Brown']), L('Mushroom Ledge', ['Red + White']), L('Faux Plant')];
+      out.push(sub ? L('Substrate + Moss') : L('Checkered Floor', [fit(e), 'Bone White + Dark Green']));
+      return out.concat(addons(r, 'woodland'));
+    },
+    '4621439265': r => { // Bigfoot enclosure, from the listing description and Frankie, Dec 16
+      const e = door(r.get(/^enclosure (size|type)/i));
+      // A Bigfoot tree always needs the mushroom accessories printed, so they are their own line (Frankie, Dec 16).
+      // The listing includes substrate and moss on every order (no floor menu). It ships with a hanging plant, entered as a faux plant
+      // line (Frankie, Dec 16: "yes hanging plant on jimmie and the advent calendar"); the listing's description does not name it.
+      return [enclosure(e), L('Bigfoot Hide', [piece(e)]), L('Bigfoot Tree Tower', [piece(e)]), L('Bigfoot Mushroom Accessories', [piece(e)]), L('Branch Perch', [piece(e), 'Mocha']),
+        L('Bigfoot Background Insert', [fit(e)]), L('Bigfoot Wrap Insert', [fit(e)]), L('Substrate + Moss'), L('Faux Plant')].concat(addons(r, 'bigfoot'));
+    },
+    '4611362565': () => [ // Advent Calendar
+      L('Bowl Feeder', ['Small', 'Sage Green']), L('Dried Substrate - 10g'), L('Mini Starter Kit', ['Small']), L('Moss Basket + Sphagnum Moss 10g'),
+      L('Puffy Cloud Ledge Set', ['Small', 'Powder Blue']), L('Scalloped Ledge Set', ['Taro Purple']), L('Spiral Climb', ['Small']), L('Spood Society Ornament'),
+      L('Tweezers'),
+      // Advent colors (Frankie, Dec 8): stocking hide Mint Green, mini branch Mocha, mushroom hide Pink.
+      L('Stocking Hide - Advent', ['Mint Green']), L('Mini Branch Perch', ['Mocha']), L('Mushroom Hide', ['Small', 'Pink']),
+      L('Faux Plant')], // the Day 10 hanging plant is a line, made by hand (Frankie, Dec 16)
+    // No entered example yet: read from the listing's own words.
+    '4586087735': r => [L('Bat Ledge Set', ['Small', color(r.get(/bat color/i))], G())],
+    '4608667693': r => [L('Mushroom Ledge', [[color(r.get(/top color/i)), color(r.get(/stem color/i))].filter(Boolean).join(' + ')], G())],
+    '4552502185': r => { const c = climb(r); return [L('Haunted Web Climb', [c.size, 'Black'], { note: c.note })]; }, // "4552502185 is for a haunted climb" (Frankie, Dec 16)
+    '4568208787': r => [L('Yeti Hide', ['Small', color(r.get(/hide color/i))], G())],
+    '4609347440': single('Snow Window Ledge', ['Small'], G()),
+    '4609335147': single('Fireplace Ledge', ['Small'], G()),
+    '4547797938': single('Cathedral Window Ledge', ['Small', 'Black'], G()),
+    '4563324981': r => [L('Cauldron Hide', [color(r.get(/potion color/i))], G('From one entry in Production'))],
+    '4634875605': r => [L('Mushroom Hide', ['Small', color(r.get(/top color/i))], G('From one entry in Production'))]
+  };
+
+  // Shopify sales carry no listing id: a rule is found by the product's title. A complete enclosure with no size on the order
+  // (a Shop app order can arrive with no options) is for a person, not a default.
+  const sized = fn => r => r.get(/^enclosure/i) ? fn(r) : null;
+  const SHOPIFY = [
+    // Whimsical Woodland: the pieces Frankie gave on Dec 9, with the listing's substrate and moss. Entered this way on #1105 (Dec 16).
+    [/^whimsical woodland .*enclosure kit/i, 'Whimsical Woodland', sized(r => { const e = door(r.get(/^enclosure/i));
+      return [enclosure(e), L('Hanging Acorn Hide'), L('Woodland Tree Climb', [piece(e)]), L('Mushroom Ledge', ['Red + White'], { qty: 2 }), L('Branch Climb', [piece(e), 'Mocha']),
+        L('Woodland Background Insert', [fit(e)]), L('Woodland Floor Wrap', [fit(e)]), L('Squirrel Figure Set', ['Dove Grey']), L('Substrate + Moss')].concat(addons(r, 'woodland')); })],
+    [/^bigfoot .*enclosure kit/i, 'Bigfoot', sized(r => LISTINGS['4621439265'](r))],
+    [/advent calendar/i, 'Advent Calendar', r => LISTINGS['4611362565'](r)]
+  ];
+  const shopify = tx => tx.l ? null : SHOPIFY.find(x => x[0].test(decode(tx.t))) || null;
+  const COLL = {
+    '4588577299': 'Natural', '4547201464': 'Natural', '4547226088': 'Galaxy', '4547785619': 'Galaxy', '4547783368': 'Galaxy', '4541733966': 'Galaxy',
+    '4547759093': 'Cosmic', '4547791011': 'Cosmic', '4544043767': 'Cosmic', '4603780091': 'Cosmic', '4549184286': 'Cosmic',
+    '4552496316': 'Haunted', '4549278976': 'Haunted', '4586087735': 'Haunted', '4552502185': 'Haunted', '4563324981': 'Haunted',
+    '4609320626': 'Christmas', '4609338742': 'Christmas', '4579159503': 'Christmas', '4580016174': 'Christmas', '4609347440': 'Christmas', '4609335147': 'Christmas',
+    '4580787812': 'Ocean', '4555407223': 'Woodland', '4556836183': 'Woodland', '4608667693': 'Woodland', '4545928285': 'Gothic', '4547797938': 'Gothic',
+    '4566386113': 'Yeti', '4572357506': 'Yeti', '4568208787': 'Yeti', '4598085197': 'Celestial Bat', '4621439265': 'Bigfoot', '4611362565': 'Advent Calendar'
+  };
+  // the collection a sale item belongs to, or '' (floors and single pieces sold across collections have none)
+  const collection = tx => { const sh = shopify(tx); return sh ? sh[1] : COLL[String(tx.l)] || ''; };
+
+  // One sale item -> lines. tx = {t: title, l: Etsy listing id (none on Shopify), q: quantity, o: [[name, value], ...]}
+  function readItem(tx) {
+    const sh = shopify(tx), fn = LISTINGS[String(tx.l)] || (sh && sh[2]), r = reader(tx);
+    let lines = fn ? fn(r) : null;
+    if (!lines) lines = [L(decode(tx.t).split('|')[0].trim() || 'Sale item', [], { flag: fn ? 'owner' : 'norule', why: fn ? 'No enclosure size on the order' : 'No rule for this listing yet', note: r.opts.map(o => o[0] + ': ' + o[1]).join(' · ') })];
+    const q = +tx.q || 1;
+    return lines.map(l => Object.assign(l, { qty: l.qty * q, text: show(l) }));
+  }
+  function readOrder(o) { return [].concat(...(o.tx || []).map(readItem)); }
+
+  // Compare by words, so color order and bracket style do not count as a difference.
+  // Made by hand per order: shown in the bin, never counted and never flagged as missing from the catalog.
+  const HAND = /^(mystery bundle|substrate \+ moss|faux plant)/i;
+  const isHand = t => HAND.test(String(t).trim());
+  // A by-hand line is compared by its name alone, so a typed size in its words is not a difference.
+  // On these floors the buyer picks a design color and a background color, named in that order (the listing's order), so "A + B" and "B + A" are different floors
+  // and the order is kept when comparing. A plain Checkered Floor has no base, so its two colors compare in any order.
+  const ORDERED = /^(starburst floor|moon \+ star floor|heart web floor)\b/i;
+  const key = s => isHand(s) ? String(s).trim().match(HAND)[1].toLowerCase()
+    : ORDERED.test(String(s).trim()) ? String(s).toLowerCase().replace(/\s+x\d+$/, '').replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim()
+    : String(s).toLowerCase().replace(/\s+x\d+$/, '').replace(/[(),+]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+  function bag(lines) { const m = new Map(); for (const [t, q] of lines) m.set(key(t), (m.get(key(t)) || 0) + q); return m; }
+  function compare(read, prod) { // read: lines from readOrder; prod: [{n, t, q}]
+    const a = bag(read.map(l => [l.text, l.qty])), b = bag(prod.map(l => [l.n || l.t, l.q || 1]));
+    const onlyRead = new Set(), onlyProd = new Set();
+    for (const [k, q] of a) if ((b.get(k) || 0) !== q) onlyRead.add(k);
+    for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
+    return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
+  }
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v21 · Dec 16' };
+  if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
+})(typeof window !== 'undefined' ? window : globalThis);
