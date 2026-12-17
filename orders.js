@@ -438,10 +438,11 @@ export function reviewRows(o) {
 export function reviewBox(o) {
   const ss = o.sources || []; const rows = reviewRows(o); const notes = ss.map((s) => s.note).filter(Boolean);
   const flags = String(o.important || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const plats = [...new Set(ss.map((s) => s.platform).filter(Boolean))]; const feed = plats.length === 1 ? plats[0] + " feed" : "Feed"; // left: what the shop sent; right: the pieces as they stand in Production
   const m = modal(`<h3>${esc(o.customer)}</h3><div class="rvsub">${ss.map((s) => `<span class="np np-${platColor(s.platform)}">${esc(s.platform)} #${esc(s.number)}</span>`).join("")}${isExpress(o) ? '<span class="np np-red">' + BOLT + "Express</span>" : ""}<span class="sub">Ships ${esc(fmtDay(shipBy(o)))}</span></div>
     ${flags.length ? `<div class="nimp">${flags.map(esc).join("<br>")}</div>` : ""}
-    <div class="rvgrid"><div class="rvh">Sale</div><div class="rvh">Order</div>${rows.map((r) => `<div class="rvc">${r.sale.map(srcItemHtml).join("") || `<span class="sub">${r.added ? "Added by hand" : "–"}</span>`}</div><div class="rvc">${r.lines.map(rvLine).join("") || `<span class="rvnote bad">No pieces</span>`}</div>`).join("")}</div>
-    ${notes.length ? `<div class="nsrcnote rvbuyer">${notes.map(esc).join("<br>")}</div>` : ""}
+    <div class="rvgrid"><div class="rvh">${esc(feed)}</div><div class="rvh">In Production</div>${rows.map((r) => `<div class="rvc">${r.sale.map(srcItemHtml).join("") || `<span class="sub">${r.added ? "Added by hand" : "–"}</span>`}</div><div class="rvc">${r.lines.map(rvLine).join("") || `<span class="rvnote bad">No pieces</span>`}</div>`).join("")}</div>
+    ${notes.length ? `<div class="rvbuyer"><span class="rvnote">Buyer note</span> <span class="nsrcnote">${notes.map(esc).join("<br>")}</span></div>` : ""}
     <div class="row"><button type="button" class="btn ghost" data-no>Cancel</button><button type="button" class="btn ghost" data-rvedit>Edit</button><button type="button" class="btn accent" data-yes>Confirm</button></div>`, { label: "Review order", wide: true });
   m.el.querySelector(".obmodal-card").classList.add("rvcard");
   m.el.addEventListener("click", (e) => {
