@@ -194,6 +194,18 @@
     // Shopify orders since October and Kristen's notes on how they were entered. A product not listed here has no rule and waits in the box:
     // Woodland Whimsy kit (old or new set?), Woodland accessory kit (its listing includes a floor), Gothic and Haunted enclosure kits,
     // Galaxy set, terrain floor, gift items.
+    // Both woodland sets are still sold; the listing says which (Frankie, Dec 16). "Woodland Whimsy" is the original Woodland set,
+    // "Whimsical Woodland" is the new one.
+    [/^woodland whimsy .*enclosure kit/i, 'Woodland', sized(r => LISTINGS['4556836183'](r))],
+    // The Woodland accessory kit is an accessory bundle with no floor (Frankie, Dec 16: "we fixed that").
+    [/^woodland jumping spider enclosure accessory kit/i, 'Woodland', r => LISTINGS['4555407223'](r)],
+    // Gothic enclosure kit: the set's pieces plus enclosure and floor. The floor's second color follows the coffin color (Frankie, Dec 16).
+    [/^pretty little crypt gothic jumping spider enclosure\s*$/i, 'Gothic', sized(r => { const e = door(r.get(/^enclosure/i)), cc = color(r.get(/coffin( hide)? color/i));
+      if (!cc) return null;
+      const out = [enclosure(e), L('Coffin Hide', [cc]), L('Cathedral Window Ledge', ['Small', 'Black']), L('Gothic Web Climb', [piece(e), 'Black'])];
+      out.push(/substrate/i.test(r.get(/floor type/i)) ? L('Substrate + Moss') : L('Checkered Floor', [fit(e), 'Black + ' + cc]));
+      out.push(L('Faux Plant', [], G('Faux plant on the Gothic kit is from past entries, not confirmed')));
+      return out.concat(addons(r)); })],
     [/^whimsical celestial bat/i, 'Celestial Bat', sized(r => LISTINGS['4598085197'](r))],
     [/^ufo glow-in-the-dark .*enclosure/i, 'Cosmic', sized(r => LISTINGS['4603780091'](r))],
     [/^cosmic encounter .*ufo .*enclosure\s*$/i, 'Cosmic', sized(r => LISTINGS['4549184286'](r))],
@@ -264,6 +276,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v22 · Dec 16' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v23 · Dec 16' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
