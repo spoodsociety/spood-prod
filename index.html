@@ -284,6 +284,11 @@ button.ntext{background:none;border:0;padding:0;margin:0;font:inherit;text-align
 .obmodal-card{background:var(--surface);color:var(--fg);border-radius:28px;padding:24px;max-width:400px;width:100%;box-shadow:var(--bub),0 24px 48px rgba(40,16,48,.3)}
 .obmodal-card h3{margin:0 0 10px;font:800 1.35rem var(--display)}.obmodal-card p{margin:0 0 14px;color:var(--muted);line-height:1.45}.obmodal-card .row{display:flex;gap:8px;justify-content:flex-end}
 .obmodal-card.wide{max-width:900px;max-height:92vh;overflow:auto}
+.obmodal-card.rvcard{max-width:760px}.rvsub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px}.rvcard .nimp{margin-bottom:10px}
+.rvgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.85rem;margin-bottom:12px}
+.rvh{font-weight:700;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;background:var(--check)}
+.rvc{padding:8px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;min-width:0}.rvc:nth-child(even),.rvh:nth-child(even){border-left:1px solid var(--line)}
+.rvline{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;line-height:1.35}.rvline b{font-weight:600;overflow-wrap:anywhere}.rvnote{color:var(--muted);font-size:.76rem}.rvline.bad b,.rvnote.bad{color:var(--bad)}.rvbuyer{margin-bottom:12px}
 .il-list{max-height:46vh;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:16px}
 .il-list button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;padding:9px 10px;cursor:pointer}
 .il-list button:last-child{border-bottom:0}.il-list button:hover{background:var(--check)}

@@ -424,11 +424,38 @@ function lineHtml(o, l, cardTag = "") {
 const srcTitle = (t) => { const s = String(t || ""); const i = s.indexOf(" | "); return (i > 0 ? s.slice(i + 3) : s).replace(/,?\s*(Enclosure Decor|Enclosure Accessor(y|ies)).*$/i, "").trim() || s; };
 export const srcItemHtml = (it) => `<div class="nsrcline"><b>${Number(it.qty) > 1 ? esc(it.qty) + " × " : ""}${esc(srcTitle(it.title))}</b>${(it.variations || []).length ? `<span class="nsrcvar">${it.variations.map(([k, v]) => `<span title="${esc(k)}">${esc(v)}</span>`).join("")}</span>` : ""}${it.personalization ? `<span class="nsrcvar"><span>${esc(it.personalization)}</span></span>` : ""}</div>`;
 export const confirmReview = (o) => act("o:" + o.id, () => db.confirmReview(o.id), { reload: o.id });
+// Review popup: the sale as the shop reported it on the left, the pieces it was entered as on the right, one row per purchased item; then Confirm.
+const rvLine = (l) => `<div class="rvline${l.match === "unmatched" ? " bad" : ""}"><b>${Number(l.qty) > 1 ? esc(l.qty) + " × " : ""}${esc(cleanText(l.text))}</b>${l.match === "unmatched" ? `<span class="rvnote">Not in catalog</span>` : ""}${l.note ? `<span class="rvnote">${esc(l.note)}</span>` : ""}</div>`;
+export function reviewRows(o) {
+  const ss = o.sources || []; const lines = [...(o.lines || [])].sort((a, b) => (a.line_no || 0) - (b.line_no || 0)); const rows = [];
+  const items = ss.flatMap((s) => s.items || []); const numbered = ss.length === 1 && lines.some((l) => l.item_no != null);
+  if (numbered) {
+    items.forEach((it, i) => rows.push({ sale: [it], lines: lines.filter((l) => l.item_no === i + 1) }));
+    const rest = lines.filter((l) => l.item_no == null || l.item_no < 1 || l.item_no > items.length); if (rest.length) rows.push({ sale: [], lines: rest, added: true });
+  } else rows.push({ sale: items, lines });
+  return rows;
+}
+export function reviewBox(o) {
+  const ss = o.sources || []; const rows = reviewRows(o); const notes = ss.map((s) => s.note).filter(Boolean);
+  const flags = String(o.important || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const m = modal(`<h3>${esc(o.customer)}</h3><div class="rvsub">${ss.map((s) => `<span class="np np-${platColor(s.platform)}">${esc(s.platform)} #${esc(s.number)}</span>`).join("")}${isExpress(o) ? '<span class="np np-red">' + BOLT + "Express</span>" : ""}<span class="sub">Ships ${esc(fmtDay(shipBy(o)))}</span></div>
+    ${flags.length ? `<div class="nimp">${flags.map(esc).join("<br>")}</div>` : ""}
+    <div class="rvgrid"><div class="rvh">Sale</div><div class="rvh">Order</div>${rows.map((r) => `<div class="rvc">${r.sale.map(srcItemHtml).join("") || `<span class="sub">${r.added ? "Added by hand" : "–"}</span>`}</div><div class="rvc">${r.lines.map(rvLine).join("") || `<span class="rvnote bad">No pieces</span>`}</div>`).join("")}</div>
+    ${notes.length ? `<div class="nsrcnote rvbuyer">${notes.map(esc).join("<br>")}</div>` : ""}
+    <div class="row"><button type="button" class="btn ghost" data-no>Cancel</button><button type="button" class="btn ghost" data-rvedit>Edit</button><button type="button" class="btn accent" data-yes>Confirm</button></div>`, { label: "Review order", wide: true });
+  m.el.querySelector(".obmodal-card").classList.add("rvcard");
+  m.el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-no]")) m.close();
+    else if (e.target.closest("[data-rvedit]")) { m.close(); openOrderForm(o); }
+    else if (e.target.closest("[data-yes]")) { m.close(); confirmReview(o); }
+  });
+  return m;
+}
 // the sale(s) behind an order, shown under the status row: always the number; the items while the order awaits review
 const sourcesHtml = (o) => {
   const ss = o.sources || []; if (!ss.length) return "";
   const pending = o.review === "pending"; const busy = store.busy.has("o:" + o.id);
-  return `<div class="nsrc${pending ? " pending" : ""}"><div class="nsrchead">${ss.map((s) => `<span class="np np-${platColor(s.platform)}">${esc(s.platform)} #${esc(s.number)}</span>`).join("")}${pending ? `<span class="np np-orange">Review</span><button type="button" class="btn mini accent" data-review="${o.id}" ${busy ? "disabled" : ""}>Confirmed</button>` : ""}</div>${pending ? ss.map((s) => `${(s.items || []).map(srcItemHtml).join("")}${s.note ? `<div class="nsrcnote">${esc(s.note)}</div>` : ""}`).join("") : ""}</div>`;
+  return `<div class="nsrc${pending ? " pending" : ""}"><div class="nsrchead">${ss.map((s) => `<span class="np np-${platColor(s.platform)}">${esc(s.platform)} #${esc(s.number)}</span>`).join("")}${pending ? `<span class="np np-orange">Review</span><button type="button" class="btn mini accent" data-review="${o.id}" ${busy ? "disabled" : ""}>Confirm</button>` : ""}</div>${pending ? ss.map((s) => `${(s.items || []).map(srcItemHtml).join("")}${s.note ? `<div class="nsrcnote">${esc(s.note)}</div>` : ""}`).join("") : ""}</div>`;
 };
 
 export function cardHtml(o) {
@@ -671,7 +698,7 @@ function binWire() {
       if (await confirmBox({ title: "Put back on the board?", body: `${esc(o.customer)} goes back to <b>${esc(to)}</b>. Packed pieces stay off the shelf until they are unticked.`, ok: "Put back" })) undoDone(o.id); return; }
     if ((b = t.closest("[data-cbox]"))) { BIN.cOpen = BIN.cOpen === b.dataset.cbox ? null : b.dataset.cbox; binRender(); return; }
     if ((b = t.closest("[data-det]"))) { BIN.pinned[b.dataset.det] = !BIN.pinned[b.dataset.det]; binRender(); return; }
-    if ((b = t.closest("[data-review]"))) { const o = orderOf(b.dataset.review); if (o) confirmReview(o); return; }
+    if ((b = t.closest("[data-review]"))) { const o = orderOf(b.dataset.review); if (o) reviewBox(o); return; }
     if ((b = t.closest("[data-ohist]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = null; openHistory(orderOf(b.dataset.ohist)); return; }
     if ((b = t.closest("[data-obdup]"))) { e.stopPropagation(); BIN.open = null; BIN.stOpen = null; duplicateOrder(orderOf(b.dataset.obdup)); return; }
     if ((b = t.closest("[data-obedit]"))) { e.stopPropagation(); openOrderForm(orderOf(b.dataset.obedit)); return; }
