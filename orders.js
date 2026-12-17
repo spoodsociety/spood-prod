@@ -456,7 +456,7 @@ export function reviewBox(o) {
 const sourcesHtml = (o) => {
   const ss = o.sources || []; if (!ss.length) return "";
   const pending = o.review === "pending"; const busy = store.busy.has("o:" + o.id);
-  return `<div class="nsrc${pending ? " pending" : ""}"><div class="nsrchead">${ss.map((s) => `<span class="np np-${platColor(s.platform)}">${esc(s.platform)} #${esc(s.number)}</span>`).join("")}${pending ? `<span class="np np-orange">Review</span><button type="button" class="btn mini accent" data-review="${o.id}" ${busy ? "disabled" : ""}>Confirm</button>` : ""}</div>${pending ? ss.map((s) => `${(s.items || []).map(srcItemHtml).join("")}${s.note ? `<div class="nsrcnote">${esc(s.note)}</div>` : ""}`).join("") : ""}</div>`;
+  return `<div class="nsrc${pending ? " pending" : ""}"><div class="nsrchead">${ss.map((s) => `<span class="np np-${platColor(s.platform)}">${esc(s.platform)} #${esc(s.number)}</span>`).join("")}${pending ? `<button type="button" class="btn mini accent" data-review="${o.id}" ${busy ? "disabled" : ""}>Review</button>` : ""}</div>${pending ? ss.map((s) => `${(s.items || []).map(srcItemHtml).join("")}${s.note ? `<div class="nsrcnote">${esc(s.note)}</div>` : ""}`).join("") : ""}</div>`;
 };
 
 export function cardHtml(o) {
