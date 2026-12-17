@@ -76,8 +76,11 @@
   // A listing titled "Enclosure Accessories" is not a full enclosure: its rule adds a floor, a floor wrap or a background only when that listing itself says it includes one (Frankie, Dec 16). None of the seven does.
   const LISTINGS = {
     '4588577299': r => { // Silk Cocoon Hide
-      const three = /3/.test(r.get(/^quantity/i));
-      return [L('Silk Cocoon Hide', [], { note: r.get(/magnet placement/i), qty: three ? 3 : 1 })]; // Set of 3 is 3 hides (Frankie, Dec 8)
+      // Set of 3 is 3 hides (Frankie, Dec 8). A mount choice that names the 3-pack is a 3-pack too, even when Quantity says Single
+      // (Frankie, Dec 17, on receipt 4284447146: "the cocoon hide should be a 3pk for that etsy listing"); that sale is flagged, since the two options disagree.
+      const qv = r.get(/^quantity/i), mv = r.get(/magnet placement/i), three = /3/.test(qv) || /3\s*-?\s*p(ac)?k/i.test(mv);
+      if (three && qv && !/3/.test(qv)) CHECKS.push('Quantity says ' + qv + ' but the mount is ' + mv + ': entered as 3');
+      return [L('Silk Cocoon Hide', [], { note: mv, qty: three ? 3 : 1 })];
     },
     '4548679881': r => [L('Mystery Bundle', [], { note: r.opts.map(o => o[1]).join(' · ') })], // made by hand from blemish batches, not inventoried (Frankie, Dec 8)
     '4547226088': r => [L('Moon Hide', [/sling/i.test(r.get(/moon size/i)) ? 'Sling Size' : 'Small', color(r.get(/moon color/i))])],
@@ -298,6 +301,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v25 · Dec 17' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v26 · Dec 17' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
