@@ -21,7 +21,11 @@ const bases = new Map(); // id -> the shelf count the person was looking at when
 const touched = new Set(); const OPENC = new Set(), OPENI = new Set();
 let saving = false;
 
-function committedTo(r) { const out = []; for (const o of store.open) for (const l of o.lines || []) { if (l.notion_inventory_id !== r.id) continue; const e = eff(l); if (e.st === "shelf" || e.a) out.push({ customer: o.customer, qty: e.a || Number(l.qty) || 1, shipBy: shipBy(o) }); } return out; }
+// every open order holding or waiting on this piece, by where its pieces stand: shelf pieces dealt to it, pieces printed and in its bin, pieces it still needs
+function ordersFor(r) { const com = [], bin = [], need = []; for (const o of store.open) for (const l of o.lines || []) { if (l.notion_inventory_id !== r.id || l.packed) continue; const e = eff(l); const qty = Number(l.qty) || 1; const row = (n, extra) => ({ customer: o.customer, qty: n, shipBy: shipBy(o), extra });
+    if (l.print_state === "printed") { bin.push(row(qty)); continue; }
+    const a = Math.min(qty, e.st === "shelf" ? qty : Number(e.a) || 0); if (a > 0) com.push(row(a)); if (qty - a > 0) need.push(row(qty - a, l.print_state === "printing" ? "printing" : "")); }
+  return { com, bin, need }; }
 // pieces printed for an order and sitting in its bin: Done, not packed. They are stock, held by that order until packed.
 function binStock() { const m = new Map(); for (const o of store.open) for (const l of o.lines || []) { if (!l.notion_inventory_id || l.packed || l.print_state !== "printed") continue; m.set(l.notion_inventory_id, (m.get(l.notion_inventory_id) || 0) + (Number(l.qty) || 1)); } return m; }
 function build() { const BINS = binStock();
@@ -70,7 +74,7 @@ function renderList() {
 function renderPanel() {
   const v = openV && D.V.find((x) => x.id === openV); const panel = host.querySelector("#panel"), scrim = host.querySelector("#scrim");
   if (!v) { openV = null; panel.innerHTML = ""; panel.hidden = true; scrim.hidden = true; return; }
-  const it = D.ITEMS.find((x) => x.vars.includes(v)); const s = status(v); const sh = s === "short" ? shortBy(v) : 0; const com = committedTo(v.r); const err = store.errs["inv:" + v.id];
+  const it = D.ITEMS.find((x) => x.vars.includes(v)); const s = status(v); const sh = s === "short" ? shortBy(v) : 0; const ord = ordersFor(v.r); const err = store.errs["inv:" + v.id];
   panel.hidden = false; scrim.hidden = false;
   panel.innerHTML = `<div class="ptop"><div><div class="sub">${esc(it.coll)} · ${esc(it.type)}</div><h3>${esc(it.name)}</h3></div><span><button type="button" class="btn ghost mini" id="pedit">Edit</button> <button type="button" class="x" id="close" aria-label="Close">✕</button></span></div>
     ${it.vars.length > 1 ? `<div class="pvars" role="group" aria-label="Variation">${it.vars.map((x) => `<button type="button" data-v="${esc(x.id)}" aria-current="${x.id === v.id}">${esc(label(x))} · ${x.tracked ? x.stock + x.bins : "–"}</button>`).join("")}</div>` : ""}
@@ -83,7 +87,7 @@ function renderPanel() {
     : `<form class="adj" id="adjForm"><div class="srow"><label>Change<select id="adjKind"><option value="print">+ Printed for stock</option><option value="return">+ Returned</option><option value="scrap">− Scrapped / broken</option><option value="adjust">+ Correction</option><option value="adjust-">− Correction</option></select></label><label>How many<input id="adjQty" type="number" min="1" max="99" value="1" inputmode="numeric"></label></div><div class="srow"><label style="flex:2">Reason <span style="text-transform:none;letter-spacing:0">(optional)</span><input id="adjReason" autocomplete="off"></label></div><div class="srow"><button type="submit" class="btn" id="adjSave" ${saving ? "disabled" : ""}>${saving ? "Saving…" : "Record"}</button><span class="sub">Shelf now <b class="mono">${v.stock}</b></span></div></form>`}
     ${err ? `<div class="err">${esc(err)}</div>` : ""}
     <div class="facts"><div class="fact"><span>Committed to orders</span><b class="mono">${v.used}</b></div><div class="fact"><span>Free on the shelf</span><b class="mono">${Math.max(0, (v.val || 0) - v.used)}</b></div>${v.bins ? `<div class="fact"><span>In order bins</span><b class="mono">${v.bins}</b></div>` : ""}${sh ? `<div class="fact short"><span>Short for orders</span><b class="mono">${sh}</b></div>` : ""}<div class="fact"><span>Open orders need</span><b class="mono">${v.need}</b></div></div>
-    ${com.length ? `<div class="pcom"><b>Committed to customer orders</b><ul>${com.map((x) => `<li>${esc(String(x.customer).replace(/\s*\*+\s*$/, ""))}${x.qty > 1 ? " ×" + x.qty : ""} <span class="sub">ships ${esc(fmtDay(x.shipBy))}</span></li>`).join("")}</ul><div class="sub" style="margin-top:4px">Still counted on the shelf until packed.</div></div>` : ""}`}
+    ${[["Committed to orders", ord.com, "Still counted on the shelf until packed."], ["In order bins", ord.bin, ""], ["Orders still needing one", ord.need, ""]].filter((g) => g[1].length).map((g) => `<div class="pcom"><b>${g[0]}</b><ul>${g[1].map((x) => `<li>${esc(String(x.customer).replace(/\s*\*+\s*$/, ""))}${x.qty > 1 ? " ×" + x.qty : ""} <span class="sub">ships ${esc(fmtDay(x.shipBy))}${x.extra ? " · " + x.extra : ""}</span></li>`).join("")}</ul>${g[2] ? `<div class="sub" style="margin-top:4px">${g[2]}</div>` : ""}</div>`).join("")}`}
     <div class="sub">${v.r.note ? esc(v.r.note) : ""}</div>`;
   setTimeout(() => { const f = panel.querySelector("#pcount,#adjQty"); if (f && document.activeElement !== f && !panel.contains(document.activeElement)) { f.focus(); if (f.select) f.select(); } }, 20);
 }
