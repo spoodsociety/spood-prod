@@ -157,6 +157,8 @@
       out.push(L('Faux Plant')); // the mistletoe is entered as a faux plant (Frankie, Dec 9)
       return out.concat(addons(r));
     },
+    // The new woodland full enclosure on Etsy (Frankie, Dec 17, with its included list). Same pieces as the Shopify Whimsical Woodland kit; its size option is "Enclosure Type".
+    '4631169129': r => SHOPIFY.find(x => x[1] === 'Whimsical Woodland')[2](r),
     '4556836183': r => { // Woodland enclosure, from the listing description and Frankie, Dec 9
       const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
       // Branch climb defaults to Coffee Brown and the log ledge set matches it.
@@ -261,7 +263,7 @@
     '4547759093': 'Cosmic', '4547791011': 'Cosmic', '4544043767': 'Cosmic', '4603780091': 'Cosmic', '4549184286': 'Cosmic',
     '4552496316': 'Haunted', '4549278976': 'Haunted', '4586087735': 'Haunted', '4552502185': 'Haunted', '4563324981': 'Haunted',
     '4609320626': 'Christmas', '4609338742': 'Christmas', '4579159503': 'Christmas', '4580016174': 'Christmas', '4609347440': 'Christmas', '4609335147': 'Christmas',
-    '4580787812': 'Ocean', '4555407223': 'Woodland', '4556836183': 'Woodland', '4608667693': 'Woodland', '4545928285': 'Gothic', '4547797938': 'Gothic',
+    '4580787812': 'Ocean', '4555407223': 'Woodland', '4556836183': 'Woodland', '4631169129': 'Whimsical Woodland', '4608667693': 'Woodland', '4545928285': 'Gothic', '4547797938': 'Gothic',
     '4566386113': 'Yeti', '4572357506': 'Yeti', '4568208787': 'Yeti', '4598085197': 'Celestial Bat', '4621439265': 'Bigfoot', '4611362565': 'Advent Calendar'
   };
   // the collection a sale item belongs to, or '' (floors and single pieces sold across collections have none)
@@ -301,6 +303,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v26 · Dec 17' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v27 · Dec 17' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
