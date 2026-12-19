@@ -921,7 +921,13 @@ document.getElementById("refreshBtn").onclick = () => refreshAll(true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshAll(); });
 // A refresh is due every 20 s, or at once when another screen saved something (db.onLive). A due refresh that is held (a press, a field, a dialog)
 // runs within 2 s of the hold ending; it used to wait for the next 20 s tick, and a person who kept working could miss tick after tick (Dec 7).
-const refreshDue = () => { if (document.visibilityState === "visible" && (pinged || Date.now() - refreshedAt >= 20000) && !orders.refreshHold()) refreshAll(); };
+// Idle: no tap, click, key or scroll for 10 min. An idle screen refreshes every 5 min (and at once when another screen saves) instead of every 20 s,
+// so a tab left open overnight stops re-downloading every list. The first touch after idle refreshes at once (Dec 19, Supabase egress).
+const IDLE_MS = 600000; let lastInput = Date.now();
+const idle = () => Date.now() - lastInput >= IDLE_MS;
+const wake = () => { const was = idle(); lastInput = Date.now(); if (was) { pinged = true; refreshDue(); } };
+["pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach((t) => document.addEventListener(t, wake, { capture: true, passive: true }));
+const refreshDue = () => { if (document.visibilityState === "visible" && (pinged || Date.now() - refreshedAt >= (idle() ? 300000 : 20000)) && !orders.refreshHold()) refreshAll(); };
 setInterval(refreshDue, 2000);
 db.onLive(() => { pinged = true; setTimeout(refreshDue, 150 + Math.random() * 350); });
 window.addEventListener("beforeunload", (e) => { if (plan.planPending()) { e.preventDefault(); e.returnValue = ""; } });
