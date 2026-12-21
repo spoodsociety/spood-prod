@@ -143,7 +143,7 @@
     '4572357506': r => { // Snow Monster enclosure
       const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
       // The listing includes 1 magnetic background (Frankie, Dec 9, and the listing description). Its color follows the Yeti's (Dec 1).
-      const yc = color(r.get(/hide color/i));
+      const yc = color(r.get(/hide\b.*\bcolor/i)); // Etsy "Hide Color"; Shopify "Hide + Floor Wrap Color"
       const out = [enclosure(e), L('Yeti Hide', ['Small', yc]), L('Snow Ledge Set', ['Small', 'White']), L('Mountain Climb', [piece(e)]), L('Yeti Background Insert', [fit(e), yc])];
       out.push(sub ? L('Substrate + Moss') : L('Snow Floor', [fit(e), 'White']));
       // A Snow Monster enclosure always needs the wrap (Frankie, Dec 16). Its color follows the Yeti's (Dec 1); Taro Purple when none is given (Dec 14).
@@ -231,7 +231,9 @@
     [/^whimsical celestial bat/i, 'Celestial Bat', sized(r => LISTINGS['4598085197'](r))],
     [/^ufo glow-in-the-dark .*enclosure/i, 'Cosmic', sized(r => LISTINGS['4603780091'](r))],
     [/^cosmic encounter .*ufo .*enclosure\s*$/i, 'Cosmic', sized(r => LISTINGS['4549184286'](r))],
-    [/^snow monster .*enclosure kit/i, 'Yeti', sized(r => LISTINGS['4572357506'](r))],
+    // "Snow Monster Jumping Spider Enclosure" (the site title since Dec 20, no "Kit") is the same product as Etsy 4572357506 (Frankie, Dec 20).
+    // Its color option is "Hide + Floor Wrap Color".
+    [/^snow monster .*enclosure(\s+kit\b|\s*$)/i, 'Yeti', sized(r => LISTINGS['4572357506'](r))],
     [/^cozy christmas .*enclosure kit/i, 'Christmas', sized(r => LISTINGS['4580016174'](r))],
     [/^pretty little crypt gothic .*accessory set/i, 'Gothic', r => LISTINGS['4545928285'](r)],
     [/^haunted jumping spider enclosure (decor|accessory) set/i, 'Haunted', r => LISTINGS['4549278976'](r)],
@@ -303,6 +305,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v27 · Dec 17' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v28 · Dec 20' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
