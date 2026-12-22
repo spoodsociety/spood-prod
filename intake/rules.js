@@ -4,6 +4,7 @@
 (function (root) {
   const COLORS = {
     'sakura pink (matte)': 'Light Pink', 'glow-in-the-dark': 'GITD Green', 'glow green': 'GITD Green',
+    'silk white': 'White Silk', 'white silk': 'White Silk', 'clear': 'Translucent', 'translucent': 'Translucent', 'translucent clear': 'Translucent',
     'grape jelly': 'Translucent Purple', 'grape jelly translucent': 'Translucent Purple',
     'sunshine yellow': 'Sunshine Yellow (Matte)', 'pink (pictured)': 'Pink', 'cherry red': 'Red',
     // Shopify wordings. White/Black on a coffin is the Oreo Marble coffin (Frankie, Dec 12).
@@ -116,7 +117,7 @@
     '4603780091': r => { // UFO Glow-in-the-Dark enclosure: fixed colors (Nov 24)
       const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i));
       const out = [enclosure(e), L('Cosmic Background Insert', [fit(e)]), L('UFO Hide', ['Small', 'Stardust Purple']), L('Cosmic Wall Climb', [piece(e), 'GITD Green']),
-        L('Cosmic Cloud Ledge', ['Small', 'White Silk']), L('Cosmic Space Rock', ['Small', 'Space Grey'])];
+        L('Cosmic Cloud Ledge', ['Small', 'Translucent']), L('Cosmic Space Rock', ['Small', 'Space Grey'])]; // cloud ledge is Translucent on the UFO enclosures unless the buyer picks Silk White (Frankie, Dec 21, on Shopify #1106)
       if (sub) out.push(L('Space Rock Wrap (for Substrate)', [fit(e), 'Space Grey']), L('Substrate + Moss'));
       else out.push(L('Checkered Wavy Floor', [fit(e), 'Lavender + GITD Green']), L('Space Rock Wrap (for Floor)', [fit(e), 'Space Grey']));
       return out.concat(addons(r, 'cosmic'));
@@ -125,7 +126,8 @@
       const e = door(r.get(/^enclosure (size|type)/i)), sub = /substrate/i.test(r.get(/floor type/i)), ufo = color(r.get(/ufo hide/i));
       // No background panel and no floor wrap on this listing; it includes two faux plants (Frankie, Dec 9).
       const out = [enclosure(e), L('UFO Hide', ['Small', ufo]), L('Cosmic Wall Climb', [piece(e), color(r.get(/climbing wall/i))]), L('Faux Plant', [], { qty: 2 })];
-      if (!isNo(r.get(/^cloud ledge/i))) out.push(L('Cosmic Cloud Ledge', ['Small', color(r.get(/^cloud ledge/i))]));
+      // Cloud ledge: Translucent unless Silk White is picked (Frankie, Dec 21). No choice on the order is Translucent.
+      const cl = r.get(/^cloud ledge/i); if (!cl || !isNo(cl)) out.push(L('Cosmic Cloud Ledge', ['Small', color(cl) || 'Translucent']));
       if (!isNo(r.get(/space rock ledge/i))) out.push(L('Cosmic Space Rock', ['Small', color(r.get(/space rock ledge/i))]));
       if (!sub) out.push(L('Checkered Wavy Floor', [fit(e), ufo + ' + GITD Green'], O('Floor colors: one entry used the UFO color + GITD Green; the Nov 20 rule says Lavender + GITD Green')));
       else out.push(L('Substrate + Moss'));
@@ -305,6 +307,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v28 · Dec 20' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v29 · Dec 21' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
