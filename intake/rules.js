@@ -259,6 +259,8 @@
     [/^whimsical mushroom hide/i, '', r => { const c = color(r.get(/mushroom top color|^color/i)); return c ? [L('Mushroom Hide', ['Small', c])] : null; }],
     [/^natural jumping spider starter kit/i, 'Natural', r => LISTINGS['4547201464'](r)],
     [/floor insert - checkered\s*$/i, '', r => LISTINGS['4550724977'](r)],
+    // Frankie, Dec 27, on Shopify #1108: "these are wavy checkered floors". Color 1 + Color 2; the typed measurement makes it Custom.
+    [/floor insert - wavy checkers/i, '', floorListing('Checkered Wavy Floor', /^color 1/i, /^color 2/i)],
     [/floor insert - heart-shaped spiderweb/i, '', r => LISTINGS['4581048675'](r)],
     [/floor insert - starburst tile/i, '', r => LISTINGS['4581274479'](r)],
     [/floor insert - moon \+ stars/i, '', r => LISTINGS['4580056783'](r)]
@@ -309,6 +311,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v30 · Dec 27' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v31 · Dec 27' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
