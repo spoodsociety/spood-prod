@@ -255,6 +255,8 @@
     [/^christmas tree climbing wall/i, 'Christmas', r => LISTINGS['4609338742'](r)],
     [/^fireplace ledge/i, 'Christmas', r => LISTINGS['4609335147'](r)],
     [/^snow window ledge/i, 'Christmas', r => LISTINGS['4609347440'](r)],
+    // Frankie, Dec 27, on Shopify #1108: "these are for the mushroom hide". One Small hide in the chosen top color.
+    [/^whimsical mushroom hide/i, '', r => { const c = color(r.get(/mushroom top color|^color/i)); return c ? [L('Mushroom Hide', ['Small', c])] : null; }],
     [/^natural jumping spider starter kit/i, 'Natural', r => LISTINGS['4547201464'](r)],
     [/floor insert - checkered\s*$/i, '', r => LISTINGS['4550724977'](r)],
     [/floor insert - heart-shaped spiderweb/i, '', r => LISTINGS['4581048675'](r)],
@@ -307,6 +309,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v29 · Dec 21' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v30 · Dec 27' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
