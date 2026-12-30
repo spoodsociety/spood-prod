@@ -200,10 +200,12 @@
   const sized = fn => r => r.get(/^enclosure/i) ? fn(r) : null;
   const SHOPIFY = [
     // Whimsical Woodland: the pieces Frankie gave on Dec 9, with the listing's substrate and moss. Entered this way on #1105 (Dec 16).
-    [/^whimsical woodland .*enclosure kit/i, 'Whimsical Woodland', sized(r => { const e = door(r.get(/^enclosure/i));
+    // The site dropped "Acrylic" and "Kit" from its enclosure titles in December ("Whimsical Woodland Jumping Spider Enclosure", "Bigfoot Jumping Spider Enclosure", ...).
+    // A full enclosure is matched with or without "Kit"; a title that goes on ("... Enclosure Accessory Set") is not one.
+    [/^whimsical woodland .*enclosure(\s+kit\b|\s*$)/i, 'Whimsical Woodland', sized(r => { const e = door(r.get(/^enclosure/i));
       return [enclosure(e), L('Hanging Acorn Hide'), L('Woodland Tree Climb', [piece(e)]), L('Mushroom Ledge', ['Red + White'], { qty: 2 }), L('Branch Climb', [piece(e), 'Mocha']),
         L('Woodland Background Insert', [fit(e)]), L('Woodland Floor Wrap', [fit(e)]), L('Squirrel Figure Set', ['Dove Grey']), L('Substrate + Moss')].concat(addons(r, 'woodland')); })],
-    [/^bigfoot .*enclosure kit/i, 'Bigfoot', sized(r => LISTINGS['4621439265'](r))],
+    [/^bigfoot .*enclosure(\s+kit\b|\s*$)/i, 'Bigfoot', sized(r => LISTINGS['4621439265'](r))],
     [/advent calendar/i, 'Advent Calendar', r => LISTINGS['4611362565'](r)],
     // The rest reuse the rule of the same product on Etsy (pieces confirmed there); only the option names differ. Added Dec 16 from the
     // Shopify orders since October and Kristen's notes on how they were entered. A product not listed here has no rule and waits in the box:
@@ -212,7 +214,7 @@
     // Both woodland sets are still sold; the listing says which (Frankie, Dec 16). "Woodland Whimsy" is the original Woodland set,
     // "Whimsical Woodland" is the new one.
     // Confirmed by Frankie Dec 16 ("thsi is the old style. it is an acorn hide and not a hanging acorn. log ledges. no squirrels") and the site listing.
-    [/^woodland whimsy .*enclosure kit/i, 'Woodland', sized(r => LISTINGS['4556836183'](r))],
+    [/^woodland whimsy .*enclosure(\s+kit\b|\s*$)/i, 'Woodland', sized(r => LISTINGS['4556836183'](r))],
     // The Woodland accessory kit is an accessory bundle with no floor (Frankie, Dec 16: "we fixed that").
     [/^woodland jumping spider enclosure accessory kit/i, 'Woodland', r => LISTINGS['4555407223'](r)],
     // Gothic enclosure kit: the set's pieces plus enclosure and floor. The floor's second color follows the coffin color (Frankie, Dec 16).
@@ -224,7 +226,7 @@
       return out.concat(addons(r)); })],
     // Haunted Halloween kit, from the site listing (checked Dec 16): ghost hide, web climb, 2 bat ledges, 2 black plants,
     // black & white checkered floor, orange or pink pumpkin.
-    [/^haunted halloween .*enclosure kit/i, 'Haunted', sized(r => { const e = door(r.get(/^enclosure/i)), pc = color(r.get(/pumpkin/i));
+    [/^haunted halloween .*enclosure(\s+kit\b|\s*$)/i, 'Haunted', sized(r => { const e = door(r.get(/^enclosure/i)), pc = color(r.get(/pumpkin/i));
       if (!pc) return null;
       const out = [enclosure(e), L('Ghost Hide'), L('Haunted Web Climb', [piece(e), 'Black']), L('Bat Ledge Set', ['Small', 'Black']), L('Pumpkin Ledge', [pc])];
       out.push(/substrate/i.test(r.get(/floor type/i)) ? L('Substrate + Moss') : L('Checkered Floor', [fit(e), 'Black + White']));
@@ -236,7 +238,7 @@
     // "Snow Monster Jumping Spider Enclosure" (the site title since Dec 20, no "Kit") is the same product as Etsy 4572357506 (Frankie, Dec 20).
     // Its color option is "Hide + Floor Wrap Color".
     [/^snow monster .*enclosure(\s+kit\b|\s*$)/i, 'Yeti', sized(r => LISTINGS['4572357506'](r))],
-    [/^cozy christmas .*enclosure kit/i, 'Christmas', sized(r => LISTINGS['4580016174'](r))],
+    [/^cozy christmas .*enclosure(\s+kit\b|\s*$)/i, 'Christmas', sized(r => LISTINGS['4580016174'](r))],
     [/^pretty little crypt gothic .*accessory set/i, 'Gothic', r => LISTINGS['4545928285'](r)],
     [/^haunted jumping spider enclosure (decor|accessory) set/i, 'Haunted', r => LISTINGS['4549278976'](r)],
     [/^abominable adventure/i, 'Yeti', r => LISTINGS['4566386113'](r)],
@@ -311,6 +313,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v31 · Dec 27' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v32 · Dec 30' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
