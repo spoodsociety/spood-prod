@@ -192,7 +192,10 @@
     '4609335147': single('Fireplace Ledge', ['Small'], G()),
     '4547797938': single('Cathedral Window Ledge', ['Small', 'Black'], G()),
     '4563324981': r => [L('Cauldron Hide', [color(r.get(/(potion|cauldron hide) color/i))], G('From one entry in Production'))],
-    '4634875605': r => [L('Mushroom Hide', ['Small', color(r.get(/top color/i))], G('From one entry in Production'))]
+    '4634875605': r => [L('Mushroom Hide', ['Small', color(r.get(/top color/i))], G('From one entry in Production'))],
+    // Frankie, Dec 30, on Etsy 4297721352 and Shopify #1114: "this is for a printed sling enclosure with color options for one color".
+    // One printed Sling Enclosure in the chosen Base Color; with no color on the sale an owner decides.
+    '4646630550': r => { const c = color(r.get(/base color|^color/i)); return c ? [L('Sling Enclosure', [c])] : null; }
   };
 
   // Shopify sales carry no listing id: a rule is found by the product's title. A complete enclosure with no size on the order
@@ -259,6 +262,7 @@
     [/^snow window ledge/i, 'Christmas', r => LISTINGS['4609347440'](r)],
     // Frankie, Dec 27, on Shopify #1108: "these are for the mushroom hide". One Small hide in the chosen top color.
     [/^whimsical mushroom hide/i, '', r => { const c = color(r.get(/mushroom top color|^color/i)); return c ? [L('Mushroom Hide', ['Small', c])] : null; }],
+    [/^sling enclosure for jumping spider/i, '', r => LISTINGS['4646630550'](r)], // the same product as Etsy 4646630550 (Frankie, Dec 30)
     [/^natural jumping spider starter kit/i, 'Natural', r => LISTINGS['4547201464'](r)],
     [/floor insert - checkered\s*$/i, '', r => LISTINGS['4550724977'](r)],
     // Frankie, Dec 27, on Shopify #1108: "these are wavy checkered floors". Color 1 + Color 2; the typed measurement makes it Custom.
@@ -313,6 +317,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v32 · Dec 30' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v33 · Dec 30' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
