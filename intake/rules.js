@@ -194,8 +194,9 @@
     '4563324981': r => [L('Cauldron Hide', [color(r.get(/(potion|cauldron hide) color/i))], G('From one entry in Production'))],
     '4634875605': r => [L('Mushroom Hide', ['Small', color(r.get(/top color/i))], G('From one entry in Production'))],
     // Frankie, Dec 30, on Etsy 4297721352 and Shopify #1114: "this is for a printed sling enclosure with color options for one color".
-    // One printed Sling Enclosure in the chosen Base Color; with no color on the sale an owner decides.
-    '4646630550': r => { const c = color(r.get(/base color|^color/i)); return c ? [L('Sling Enclosure', [c])] : null; }
+    // Frankie, Dec 30, later: "lets call it a sling pod. it comes with 1 silk cocoon hide."
+    // One printed Sling Pod in the chosen Base Color and one Silk Cocoon Hide; with no color on the sale an owner decides.
+    '4646630550': r => { const c = color(r.get(/base color|^color/i)); return c ? [L('Sling Pod', [c]), L('Silk Cocoon Hide')] : null; }
   };
 
   // Shopify sales carry no listing id: a rule is found by the product's title. A complete enclosure with no size on the order
@@ -317,6 +318,6 @@
     for (const [k, q] of b) if ((a.get(k) || 0) !== q) onlyProd.add(k);
     return { same: !onlyRead.size && !onlyProd.size, onlyRead, onlyProd, key };
   }
-  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v33 · Dec 30' };
+  const api = { isHand, readItem, readOrder, compare, key, show, decode, collection, LISTINGS, VERSION: 'v34 · Dec 30' };
   if (typeof module !== 'undefined') module.exports = api; else root.SpoodRead = api;
 })(typeof window !== 'undefined' ? window : globalThis);
